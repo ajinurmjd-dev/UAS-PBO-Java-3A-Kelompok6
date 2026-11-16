@@ -1,0 +1,23 @@
+# Environment & Credentials (NEVER commit .env!)
+.env
+.env.*
+!.env.example
+
+# Java Build Outputs
+bin/
+out/
+target/
+*.class
+*.jar
+!lib/*.jar
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE Files
+.vscode/
+.idea/
+*.iml
