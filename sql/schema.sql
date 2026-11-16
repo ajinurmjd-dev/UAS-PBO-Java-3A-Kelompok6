@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS customer (
                    CHECK (status_aktif IN ('AKTIF', 'NONAKTIF')),
     saldo_poin     INTEGER NOT NULL DEFAULT 0
                    CHECK (saldo_poin >= 0),
+    terakhir_setor TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     tanggal_daftar TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -63,6 +64,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 -- Index untuk mempercepat fitur Search & Filter di GUI
 CREATE INDEX IF NOT EXISTS idx_customer_kode ON customer(kode_member);
 CREATE INDEX IF NOT EXISTS idx_customer_nama ON customer(nama);
+CREATE INDEX IF NOT EXISTS idx_customer_terakhir_setor ON customer(terakhir_setor);
 CREATE INDEX IF NOT EXISTS idx_transaksi_tanggal ON transaksi(tanggal DESC);
 CREATE INDEX IF NOT EXISTS idx_transaksi_jenis ON transaksi(jenis_transaksi);
 CREATE INDEX IF NOT EXISTS idx_audit_waktu ON audit_log(waktu DESC);

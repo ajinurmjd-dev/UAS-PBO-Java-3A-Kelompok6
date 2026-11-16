@@ -27,6 +27,7 @@ erDiagram
         varchar no_hp "UNIQUE, NOT NULL"
         varchar status_aktif "DEFAULT 'AKTIF' CHECK IN ('AKTIF','NONAKTIF')"
         int saldo_poin "DEFAULT 0, CHECK (>= 0)"
+        timestamp terakhir_setor "DEFAULT CURRENT_TIMESTAMP (>90 hari -> NONAKTIF)"
         timestamp tanggal_daftar "DEFAULT CURRENT_TIMESTAMP"
     }
 
@@ -51,7 +52,7 @@ erDiagram
         int id_admin FK "REFERENCES admin(id_admin)"
         varchar aksi "NOT NULL (REGISTER/UPDATE_MEMBER/DELETE_MEMBER)"
         varchar target_kode_member "NOT NULL"
-        text detail_aktivitas "NOT NULL (alasan & perubahan)"
+        text detail_aktivitas "NOT NULL (alasan & sisa poin hangus)"
         timestamp waktu "DEFAULT CURRENT_TIMESTAMP"
     }
 ```
@@ -94,11 +95,13 @@ classDiagram
         -String noHp
         -String statusAktif
         -int saldoPoin
+        -LocalDateTime terakhirSetor
         +getKodeMember() String
         +getNama() String
         +setNoHp(String noHp) void
         +setStatusAktif(String status) void
         +getSaldoPoin() int
+        +getStatusOtomatis() String
         +tambahPoin(int poin) void
         +tarikPoin(int poin) void
     }
@@ -143,6 +146,11 @@ classDiagram
         +verifyPassword(String plain, String stored)$ boolean
     }
 
+    class ThemeManager {
+        +applyByLocalTime()$ boolean
+        +setTheme(boolean isDark)$ void
+    }
+
     class DatabaseConfig {
         +getConnection()$ Connection
     }
@@ -153,6 +161,7 @@ classDiagram
 
     class CustomerDAO {
         +findAll(String keyword) List~Customer~
+        +syncInactiveMembers(int maxIdleDays) int
         +generateKodeMember() String
         +insert(Customer c, Admin a) void
         +updateNoHpAndStatus(Customer c, Admin a) void
@@ -176,6 +185,7 @@ classDiagram
         -CustomerDAO customerDAO
         -TransaksiDAO transaksiDAO
         +showDeleteVerificationDialog(Customer c) void
+        +showContributorTab() void
     }
 
     Sampah <|-- SampahKertas
@@ -190,8 +200,10 @@ classDiagram
     CustomerDAO ..> Customer : manages
     CustomerDAO ..> AuditLog : records
     TransaksiDAO ..> Transaksi : records
+    LoginFrame ..> ThemeManager : applies theme
     LoginFrame --> AdminDAO : authenticates
     LoginFrame ..> MainFrame : passes Admin session
+    MainFrame ..> ThemeManager : toggles Light/Dark
     MainFrame --> CustomerDAO : calls
     MainFrame --> TransaksiDAO : calls
 ```

@@ -11,8 +11,9 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 2. **Manajemen Data Member (`DBS-xxxx`):**
    - Pendaftaran member baru (Kode Member auto-generate `DBS-0001`, Nama, No. HP).
    - Pencarian & filter member (*Read*).
+   - **Status Otomatis Berbasis Waktu:** Status member otomatis menjadi `NONAKTIF` apabila tidak melakukan setoran melebihi batas waktu tertentu (misalnya > 90 hari sejak `terakhir_setor`), dan kembali `AKTIF` saat menyetor.
    - *Update* terkunci anti-abuse (`kode_member`, `nama`, dan `saldo_poin` dikunci; hanya `no_hp` dan `status_aktif` yang dapat diperbarui dan tercatat di Audit Log).
-   - *Delete* member dengan syarat `saldo_poin = 0` dan **Verifikasi 2 Langkah (Simulasi OTP Member)** + pencatatan permanen di Audit Log.
+   - *Delete* member dengan **Verifikasi 2 Langkah (Simulasi OTP 6-digit Member)** + pencatatan sisa poin hangus & alasan secara permanen di Audit Log (tanpa syarat saldo harus 0).
 3. **Setor Sampah (Konversi Poin Polimorfik):**
    - `SampahKertas`: **150 poin/kg** (bonus **+10%** jika berat $\ge 5$ kg)
    - `SampahPlastik`: **300 poin/kg** (bonus **+15%** jika berat $\ge 5$ kg)
@@ -22,6 +23,9 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
    - Metode penukaran: **Tunai** atau **E-Wallet**.
 5. **Riwayat Transaksi & Audit Log:**
    - 2 tab dalam satu halaman: **Riwayat Transaksi (Immutable Ledger)** dan **Log Aktivitas Admin (Audit Trail)**.
+6. **Developer & Contributor + Tema Adaptif:**
+   - Tab khusus profil tim pengembang (*Developer & Contributor*) beserta logo resmi di `assets/logo.jpg`.
+   - Tema netral **Abu Fasilkom & Gradasi Soft Maroon UNSIKA** dengan **Auto Light/Dark Mode** mengikuti jam lokal sistem (serta tombol toggle manual).
 
 ---
 
@@ -45,6 +49,7 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 ## Struktur Direktori
 ```text
 EcoPoint-DBS/
+├── assets/         # Logo resmi aplikasi (logo.jpg)
 ├── docs/           # Dokumentasi arsitektur, ERD, UML Class Diagram
 ├── lib/            # Library eksternal (.jar): FlatLaf & PostgreSQL JDBC
 ├── sql/            # Skrip SQL skema PostgreSQL & dump database
