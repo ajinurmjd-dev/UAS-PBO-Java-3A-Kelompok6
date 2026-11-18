@@ -6,6 +6,13 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 
 ---
 
+## Tim Pengembang (Developer & Contributor)
+- **Muhammad Aji Nur Majid** — NPM `2510631250037`
+- **Savina Hayati Ramadhani** — NPM `2510631250046`
+- **Line Budiarti** — NPM `2510631250007`
+
+---
+
 ## Fitur Utama (POV Admin)
 1. **Autentikasi Admin Aman:** Login admin dengan hashing password **PBKDF2WithHmacSHA256 + Salt**.
 2. **Manajemen Data Member (`DBS-xxxx`):**
