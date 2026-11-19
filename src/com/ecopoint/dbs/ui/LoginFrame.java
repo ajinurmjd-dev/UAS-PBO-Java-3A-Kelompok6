@@ -4,7 +4,7 @@ import com.ecopoint.dbs.dao.AdminDAO;
 import javax.swing.JFrame;
 
 /**
- * Kerangka jendela Login Portal Admin EcoPoint DBS (Java Swing).
+ * Kerangka jendela Login Portal Admin EcoPoint (Java Swing).
  * Implementasi komponen GUI penuh akan dibangun pada tahap implementasi GUI (Minggu 15).
  */
 public class LoginFrame extends JFrame {
@@ -13,7 +13,7 @@ public class LoginFrame extends JFrame {
 
     public LoginFrame() {
         this.adminDAO = new AdminDAO();
-        setTitle("EcoPoint DBS - Login Admin");
+        setTitle("EcoPoint - Login Admin");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     }
 

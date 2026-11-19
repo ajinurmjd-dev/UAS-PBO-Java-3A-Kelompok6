@@ -1,7 +1,7 @@
 package com.ecopoint.dbs.model;
 
 /**
- * Abstract base class untuk kategori sampah pada sistem EcoPoint DBS.
+ * Abstract base class untuk kategori sampah pada sistem EcoPoint.
  * Menerapkan pilar Abstraction dan menjadi kontrak Polymorphism untuk konversi poin.
  */
 public abstract class Sampah {

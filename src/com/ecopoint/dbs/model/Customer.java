@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Model data Member (Customer) pada EcoPoint DBS.
+ * Model data Member (Customer) pada EcoPoint.
  * Menerapkan Encapsulation ketat: kodeMember, nama, dan saldoPoin tidak memiliki setter bebas
  * untuk mencegah manipulasi manual di luar transaksi SETOR/TARIK.
  */

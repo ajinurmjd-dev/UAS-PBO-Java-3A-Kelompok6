@@ -7,7 +7,7 @@ import com.ecopoint.dbs.model.Customer;
 import javax.swing.JFrame;
 
 /**
- * Kerangka jendela utama Portal Admin EcoPoint DBS (5 menu: Data Member, Setor Sampah,
+ * Kerangka jendela utama Portal Admin EcoPoint (5 menu: Data Member, Setor Sampah,
  * Tarik Poin, Riwayat & Audit Log, Developer & Contributor).
  * Implementasi komponen GUI penuh akan dibangun pada tahap implementasi GUI (Minggu 15).
  */
@@ -21,7 +21,7 @@ public class MainFrame extends JFrame {
         this.currentAdmin = currentAdmin;
         this.customerDAO = new CustomerDAO();
         this.transaksiDAO = new TransaksiDAO();
-        setTitle("EcoPoint DBS - Admin Portal");
+        setTitle("EcoPoint - Admin Portal");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     }
 

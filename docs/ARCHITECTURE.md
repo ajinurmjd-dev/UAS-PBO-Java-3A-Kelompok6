@@ -1,4 +1,4 @@
-# Arsitektur Sistem — EcoPoint DBS
+# Arsitektur Sistem — EcoPoint
 
 Dokumen ini menjadi acuan tunggal tim untuk **Progress Report (Minggu 14)** dan **Laporan Akhir (Minggu 16)**.
 
@@ -18,6 +18,7 @@ erDiagram
         varchar password_hash "NOT NULL (PBKDF2 + Salt)"
         varchar nama_admin "NOT NULL"
         varchar role "DEFAULT 'OPERATOR'"
+        timestamp created_at "DEFAULT CURRENT_TIMESTAMP"
     }
 
     CUSTOMER {
@@ -65,30 +66,39 @@ erDiagram
 classDiagram
     class Sampah {
         <<abstract>>
+        +double BATAS_BERAT_BONUS_KG$
         -String namaKategori
         -int poinPerKg
-        +Sampah(String namaKategori, int poinPerKg)
+        #Sampah(String namaKategori, int poinPerKg)
         +getNamaKategori() String
         +getPoinPerKg() int
+        #validasiBerat(double beratKg) void
         +hitungPoin(double beratKg)* int
+        +getPersentaseBonus()* double
     }
 
     class SampahKertas {
         +SampahKertas()
         +hitungPoin(double beratKg) int
+        +getPersentaseBonus() double
     }
 
     class SampahPlastik {
         +SampahPlastik()
         +hitungPoin(double beratKg) int
+        +getPersentaseBonus() double
     }
 
     class SampahLogam {
         +SampahLogam()
         +hitungPoin(double beratKg) int
+        +getPersentaseBonus() double
     }
 
     class Customer {
+        +int BATAS_HARI_PASIF$
+        +int MINIMAL_TARIK_POIN$
+        +int NILAI_RUPIAH_PER_POIN$
         -int idCustomer
         -String kodeMember
         -String nama
@@ -96,10 +106,11 @@ classDiagram
         -String statusAktif
         -int saldoPoin
         -LocalDateTime terakhirSetor
+        -LocalDateTime tanggalDaftar
         +getKodeMember() String
         +getNama() String
         +setNoHp(String noHp) void
-        +setStatusAktif(String status) void
+        +setStatusAktif(String statusAktif) void
         +getSaldoPoin() int
         +getStatusOtomatis() String
         +tambahPoin(int poin) void
@@ -111,12 +122,18 @@ classDiagram
         -String username
         -String namaAdmin
         -String role
+        +getIdAdmin() int
+        +getUsername() String
+        +getNamaAdmin() String
+        +getRole() String
     }
 
     class Transaksi {
         -int idTransaksi
+        -Integer idCustomer
         -String kodeMemberSnapshot
         -String namaMemberSnapshot
+        -int idAdmin
         -String namaAdmin
         -String jenisTransaksi
         -String kategoriSampah
@@ -130,6 +147,7 @@ classDiagram
 
     class AuditLog {
         -int idLog
+        -int idAdmin
         -String namaAdmin
         -String aksi
         -String targetKodeMember
@@ -149,6 +167,7 @@ classDiagram
     class ThemeManager {
         +applyByLocalTime()$ boolean
         +setTheme(boolean isDark)$ void
+        +isDarkMode()$ boolean
     }
 
     class DatabaseConfig {
@@ -177,6 +196,7 @@ classDiagram
 
     class LoginFrame {
         -AdminDAO adminDAO
+        +LoginFrame()
         +handleLogin() void
     }
 
@@ -184,6 +204,8 @@ classDiagram
         -Admin currentAdmin
         -CustomerDAO customerDAO
         -TransaksiDAO transaksiDAO
+        +MainFrame(Admin currentAdmin)
+        +getCurrentAdmin() Admin
         +showDeleteVerificationDialog(Customer c) void
         +showContributorTab() void
     }
@@ -197,6 +219,7 @@ classDiagram
     CustomerDAO ..> DatabaseConfig : uses
     TransaksiDAO ..> DatabaseConfig : uses
     TransaksiDAO ..> Sampah : polymorphic call
+    TransaksiDAO ..> AuditLog : reads logs
     CustomerDAO ..> Customer : manages
     CustomerDAO ..> AuditLog : records
     TransaksiDAO ..> Transaksi : records

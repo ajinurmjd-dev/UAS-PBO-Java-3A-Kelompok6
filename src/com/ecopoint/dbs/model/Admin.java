@@ -1,7 +1,7 @@
 package com.ecopoint.dbs.model;
 
 /**
- * Model data Admin / Operator yang terautentikasi pada EcoPoint DBS.
+ * Model data Admin / Operator yang terautentikasi pada EcoPoint.
  */
 public class Admin {
 

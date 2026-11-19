@@ -1,5 +1,5 @@
 -- =============================================================================
--- EcoPoint DBS — Skema Database PostgreSQL
+-- EcoPoint — Skema Database PostgreSQL
 -- Sistem Bank Sampah Digital & Daur Ulang (Membership Swasta / POV Admin)
 -- =============================================================================
 

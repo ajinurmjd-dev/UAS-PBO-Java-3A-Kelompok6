@@ -1,4 +1,4 @@
-# EcoPoint DBS — Sistem Bank Sampah Digital & Daur Ulang
+# EcoPoint — Sistem Bank Sampah Digital & Daur Ulang
 
 Aplikasi desktop berbasis **Java Swing (FlatLaf)** dan **PostgreSQL (JDBC)** untuk pengelolaan Bank Sampah Digital swasta berbasis *membership* (`DBS-xxxx`) dari sudut pandang **Admin / Operator**.
 
