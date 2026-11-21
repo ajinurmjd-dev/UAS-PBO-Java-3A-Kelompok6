@@ -23,7 +23,7 @@ erDiagram
 
     CUSTOMER {
         int id_customer PK "SERIAL"
-        varchar kode_member "UNIQUE, NOT NULL (DBS-0001)"
+        varchar kode_member "UNIQUE, NOT NULL (ECO-0001)"
         varchar nama "NOT NULL"
         varchar no_hp "UNIQUE, NOT NULL"
         varchar status_aktif "DEFAULT 'AKTIF' CHECK IN ('AKTIF','NONAKTIF')"

@@ -1,6 +1,6 @@
 # EcoPoint — Sistem Bank Sampah Digital & Daur Ulang
 
-Aplikasi desktop berbasis **Java Swing (FlatLaf)** dan **PostgreSQL (JDBC)** untuk pengelolaan Bank Sampah Digital swasta berbasis *membership* (`DBS-xxxx`) dari sudut pandang **Admin / Operator**.
+Aplikasi desktop berbasis **Java Swing (FlatLaf)** dan **PostgreSQL (JDBC)** untuk pengelolaan Bank Sampah Digital swasta berbasis *membership* (`ECO-xxxx`) dari sudut pandang **Admin / Operator**.
 
 Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorientasi Objek (PBO)** — Fakultas Ilmu Komputer, Universitas Singaperbangsa Karawang.
 
@@ -15,8 +15,8 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 
 ## Fitur Utama (POV Admin)
 1. **Autentikasi Admin Aman:** Login admin dengan hashing password **PBKDF2WithHmacSHA256 + Salt**.
-2. **Manajemen Data Member (`DBS-xxxx`):**
-   - Pendaftaran member baru (Kode Member auto-generate `DBS-0001`, Nama, No. HP).
+2. **Manajemen Data Member (`ECO-xxxx`):**
+   - Pendaftaran member baru (Kode Member auto-generate `ECO-0001`, Nama, No. HP).
    - Pencarian & filter member (*Read*).
    - **Status Otomatis Berbasis Waktu:** Status member otomatis menjadi `NONAKTIF` apabila tidak melakukan setoran melebihi batas waktu tertentu (misalnya > 90 hari sejak `terakhir_setor`), dan kembali `AKTIF` saat menyetor.
    - *Update* terkunci anti-abuse (`kode_member`, `nama`, dan `saldo_poin` dikunci; hanya `no_hp` dan `status_aktif` yang dapat diperbarui dan tercatat di Audit Log).

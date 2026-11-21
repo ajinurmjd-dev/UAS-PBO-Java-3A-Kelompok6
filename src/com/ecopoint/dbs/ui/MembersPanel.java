@@ -417,7 +417,7 @@ public class MembersPanel extends JPanel {
         tools.setOpaque(false);
         searchField = new JTextField();
         searchField.setPreferredSize(new Dimension(260, 36));
-        searchField.setToolTipText("Cari kode DBS, nama, atau no. HP...");
+        searchField.setToolTipText("Cari kode ECO, nama, atau no. HP...");
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {

@@ -66,7 +66,7 @@ public final class DatabaseConfig {
         props.setProperty("password", password);
         props.setProperty("connectTimeout", "5");
         props.setProperty("socketTimeout", "15");
-        props.setProperty("ApplicationName", "EcoPoint-DBS");
+        props.setProperty("ApplicationName", "EcoPoint");
         props.setProperty("sslmode", sslMode);
         props.setProperty("options", "-c lock_timeout=5000 -c statement_timeout=15000");
         return DriverManager.getConnection(url, props);

@@ -80,7 +80,7 @@ public class CustomerDAO {
     }
 
     public String generateKodeMember() {
-        String sql = "SELECT 'DBS-' || nextval('seq_kode_member') AS next_code";
+        String sql = "SELECT 'ECO-' || nextval('seq_kode_member') AS next_code";
         try (Connection conn = DatabaseConfig.getConnection();
                 PreparedStatement stmt = conn.prepareStatement(sql);
                 ResultSet rs = stmt.executeQuery()) {
