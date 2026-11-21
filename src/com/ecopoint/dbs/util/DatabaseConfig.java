@@ -19,12 +19,25 @@ public final class DatabaseConfig {
         String user = EnvLoader.load("DB_USER");
         String password = EnvLoader.load("DB_PASSWORD");
 
-        if (host == null || port == null || dbName == null || user == null || password == null) {
+        if (isBlank(host) || isBlank(port) || isBlank(dbName) || isBlank(user) || isBlank(password)) {
             throw new IllegalStateException(
                     "Konfigurasi .env belum lengkap (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD).");
         }
+        int portNum;
+        try {
+            portNum = Integer.parseInt(port.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalStateException("DB_PORT pada .env harus berupa angka valid.");
+        }
+        if (portNum < 1 || portNum > 65535) {
+            throw new IllegalStateException("DB_PORT pada .env harus berada di rentang 1-65535.");
+        }
 
-        String url = String.format("jdbc:postgresql://%s:%s/%s", host, port, dbName);
-        return DriverManager.getConnection(url, user, password);
+        String url = String.format("jdbc:postgresql://%s:%d/%s", host.trim(), portNum, dbName.trim());
+        return DriverManager.getConnection(url, user.trim(), password);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

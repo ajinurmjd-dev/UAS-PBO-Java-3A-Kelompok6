@@ -93,7 +93,12 @@ public class Customer {
         if (noHp == null || noHp.isBlank()) {
             throw new IllegalArgumentException("Nomor HP tidak boleh kosong.");
         }
-        this.noHp = noHp.trim();
+        String trimmed = noHp.trim();
+        String digits = trimmed.replaceAll("[^0-9]", "");
+        if (digits.length() < 9 || digits.length() > 15 || trimmed.length() > 20) {
+            throw new IllegalArgumentException("Nomor HP harus berisi 9-15 digit (maksimal 20 karakter).");
+        }
+        this.noHp = trimmed;
     }
 
     public String getStatusAktif() {
@@ -144,9 +149,13 @@ public class Customer {
      */
     public void tambahPoin(int poin) {
         if (poin <= 0) {
-            throw new IllegalArgumentException("Jumlah poin setoran harus lebih dari 0.");
+            throw new IllegalArgumentException("Jumlah poin setoran terlalu kecil atau tidak valid.");
         }
-        this.saldoPoin += poin;
+        try {
+            this.saldoPoin = Math.addExact(this.saldoPoin, poin);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Saldo poin melebihi batas maksimum sistem.");
+        }
         this.terakhirSetor = LocalDateTime.now();
         this.statusAktif = "AKTIF";
     }

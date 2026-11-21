@@ -34,14 +34,28 @@ public final class PasswordUtil {
     }
 
     public static boolean verifyPassword(String plain, String stored) {
-        if (plain == null || stored == null || !stored.contains(":")) {
+        if (plain == null) {
             return false;
         }
-        String[] parts = stored.split(":", 2);
-        byte[] salt = Base64.getDecoder().decode(parts[0]);
-        byte[] expectedHash = Base64.getDecoder().decode(parts[1]);
-        byte[] actualHash = deriveKey(plain.toCharArray(), salt);
-        return MessageDigest.isEqual(expectedHash, actualHash);
+        return verifyPassword(plain.toCharArray(), stored);
+    }
+
+    public static boolean verifyPassword(char[] plain, String stored) {
+        if (plain == null || plain.length == 0 || stored == null || !stored.contains(":")) {
+            return false;
+        }
+        try {
+            String[] parts = stored.split(":", 2);
+            byte[] salt = Base64.getDecoder().decode(parts[0]);
+            byte[] expectedHash = Base64.getDecoder().decode(parts[1]);
+            if (salt.length == 0 || expectedHash.length == 0) {
+                return false;
+            }
+            byte[] actualHash = deriveKey(plain, salt);
+            return MessageDigest.isEqual(expectedHash, actualHash);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private static byte[] deriveKey(char[] password, byte[] salt) {

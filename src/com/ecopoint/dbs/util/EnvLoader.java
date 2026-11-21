@@ -24,6 +24,12 @@ public final class EnvLoader {
             return;
         }
         Path envPath = Paths.get(".env");
+        if (!Files.exists(envPath)) {
+            Path fallback = Paths.get("d:/EcoPoint-DBS/.env");
+            if (Files.exists(fallback)) {
+                envPath = fallback;
+            }
+        }
         if (Files.exists(envPath)) {
             try {
                 for (String line : Files.readAllLines(envPath)) {
@@ -31,10 +37,13 @@ public final class EnvLoader {
                     if (trimmed.isEmpty() || trimmed.startsWith("#")) {
                         continue;
                     }
+                    if (trimmed.startsWith("export ")) {
+                        trimmed = trimmed.substring(7).trim();
+                    }
                     int sep = trimmed.indexOf('=');
                     if (sep > 0) {
                         String key = trimmed.substring(0, sep).trim();
-                        String value = trimmed.substring(sep + 1).trim();
+                        String value = stripMatchingQuotes(trimmed.substring(sep + 1).trim());
                         CACHE.put(key, value);
                     }
                 }
@@ -53,6 +62,17 @@ public final class EnvLoader {
         String value = CACHE.get(key);
         if (value == null || value.isBlank()) {
             value = System.getenv(key);
+        }
+        return value;
+    }
+
+    private static String stripMatchingQuotes(String value) {
+        if (value.length() >= 2) {
+            char first = value.charAt(0);
+            char last = value.charAt(value.length() - 1);
+            if ((first == '"' && last == '"') || (first == '\'' && last == '\'')) {
+                return value.substring(1, value.length() - 1);
+            }
         }
         return value;
     }

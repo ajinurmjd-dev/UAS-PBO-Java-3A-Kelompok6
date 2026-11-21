@@ -7,6 +7,7 @@ package com.ecopoint.dbs.model;
 public abstract class Sampah {
 
     public static final double BATAS_BERAT_BONUS_KG = 5.0;
+    public static final double MAKS_BERAT_KG = 100_000.0;
 
     private final String namaKategori;
     private final int poinPerKg;
@@ -36,6 +37,10 @@ public abstract class Sampah {
     protected void validasiBerat(double beratKg) {
         if (Double.isNaN(beratKg) || Double.isInfinite(beratKg) || beratKg <= 0) {
             throw new IllegalArgumentException("Berat sampah harus lebih dari 0 kg.");
+        }
+        if (beratKg > MAKS_BERAT_KG) {
+            throw new IllegalArgumentException(
+                    "Berat sampah maksimal " + (int) MAKS_BERAT_KG + " kg per transaksi.");
         }
     }
 
