@@ -1,7 +1,6 @@
 package com.ecopoint.dbs.model;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 /**
  * Model data Member (Customer) pada EcoPoint.
@@ -33,8 +32,16 @@ public class Customer {
         if (nama == null || nama.isBlank()) {
             throw new IllegalArgumentException("Nama member tidak boleh kosong.");
         }
-        this.kodeMember = kodeMember.trim();
-        this.nama = nama.trim();
+        String trimmedKode = kodeMember.trim();
+        String trimmedNama = nama.trim();
+        if (trimmedKode.length() > 20) {
+            throw new IllegalArgumentException("Kode member maksimal 20 karakter.");
+        }
+        if (trimmedNama.length() > 100) {
+            throw new IllegalArgumentException("Nama member maksimal 100 karakter.");
+        }
+        this.kodeMember = trimmedKode;
+        this.nama = trimmedNama;
         setNoHp(noHp);
         this.statusAktif = "AKTIF";
         this.saldoPoin = 0;
@@ -64,8 +71,16 @@ public class Customer {
             throw new IllegalArgumentException("Saldo poin tidak boleh negatif.");
         }
         this.idCustomer = idCustomer;
-        this.kodeMember = kodeMember.trim();
-        this.nama = nama.trim();
+        String trimmedKode = kodeMember.trim();
+        String trimmedNama = nama.trim();
+        if (trimmedKode.length() > 20) {
+            throw new IllegalArgumentException("Kode member maksimal 20 karakter.");
+        }
+        if (trimmedNama.length() > 100) {
+            throw new IllegalArgumentException("Nama member maksimal 100 karakter.");
+        }
+        this.kodeMember = trimmedKode;
+        this.nama = trimmedNama;
         setNoHp(noHp);
         setStatusAktif(statusAktif);
         this.saldoPoin = saldoPoin;
@@ -135,11 +150,9 @@ public class Customer {
      * Menghitung status keaktifan otomatis berdasarkan selisih hari sejak setoran terakhir.
      */
     public String getStatusOtomatis() {
-        if (terakhirSetor != null) {
-            long idleDays = ChronoUnit.DAYS.between(terakhirSetor, LocalDateTime.now());
-            if (idleDays > BATAS_HARI_PASIF) {
-                return "NONAKTIF";
-            }
+        if (terakhirSetor != null
+                && terakhirSetor.isBefore(LocalDateTime.now().minusDays(BATAS_HARI_PASIF))) {
+            return "NONAKTIF";
         }
         return statusAktif;
     }

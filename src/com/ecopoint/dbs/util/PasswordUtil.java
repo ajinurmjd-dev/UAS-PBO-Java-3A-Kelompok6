@@ -17,6 +17,7 @@ public final class PasswordUtil {
     private static final int ITERATIONS = 65536;
     private static final int KEY_LENGTH = 256;
     private static final int SALT_BYTES = 16;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private PasswordUtil() {
     }
@@ -26,18 +27,28 @@ public final class PasswordUtil {
             throw new IllegalArgumentException("Password tidak boleh kosong.");
         }
         byte[] salt = new byte[SALT_BYTES];
-        new SecureRandom().nextBytes(salt);
-        byte[] hash = deriveKey(plain.toCharArray(), salt);
-        return Base64.getEncoder().encodeToString(salt)
-                + ":"
-                + Base64.getEncoder().encodeToString(hash);
+        RANDOM.nextBytes(salt);
+        char[] chars = plain.toCharArray();
+        try {
+            byte[] hash = deriveKey(chars, salt);
+            return Base64.getEncoder().encodeToString(salt)
+                    + ":"
+                    + Base64.getEncoder().encodeToString(hash);
+        } finally {
+            java.util.Arrays.fill(chars, '\0');
+        }
     }
 
     public static boolean verifyPassword(String plain, String stored) {
         if (plain == null) {
             return false;
         }
-        return verifyPassword(plain.toCharArray(), stored);
+        char[] chars = plain.toCharArray();
+        try {
+            return verifyPassword(chars, stored);
+        } finally {
+            java.util.Arrays.fill(chars, '\0');
+        }
     }
 
     public static boolean verifyPassword(char[] plain, String stored) {
@@ -48,7 +59,7 @@ public final class PasswordUtil {
             String[] parts = stored.split(":", 2);
             byte[] salt = Base64.getDecoder().decode(parts[0]);
             byte[] expectedHash = Base64.getDecoder().decode(parts[1]);
-            if (salt.length == 0 || expectedHash.length == 0) {
+            if (salt.length != SALT_BYTES || expectedHash.length != KEY_LENGTH / 8) {
                 return false;
             }
             byte[] actualHash = deriveKey(plain, salt);
@@ -59,12 +70,14 @@ public final class PasswordUtil {
     }
 
     private static byte[] deriveKey(char[] password, byte[] salt) {
+        PBEKeySpec spec = new PBEKeySpec(password, salt, ITERATIONS, KEY_LENGTH);
         try {
-            PBEKeySpec spec = new PBEKeySpec(password, salt, ITERATIONS, KEY_LENGTH);
             SecretKeyFactory factory = SecretKeyFactory.getInstance(ALGORITHM);
             return factory.generateSecret(spec).getEncoded();
         } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
             throw new IllegalStateException("Gagal memproses hash password.", e);
+        } finally {
+            spec.clearPassword();
         }
     }
 }

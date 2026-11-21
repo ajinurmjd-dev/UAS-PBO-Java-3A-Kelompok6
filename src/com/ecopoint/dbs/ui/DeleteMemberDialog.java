@@ -53,10 +53,10 @@ public class DeleteMemberDialog extends JDialog {
             CustomerDAO customerDAO,
             Runnable onDeleted) {
         super(owner, "Verifikasi 2 Langkah - Hapus Member", true);
-        this.customer = customer;
-        this.currentAdmin = currentAdmin;
-        this.customerDAO = customerDAO;
-        this.onDeleted = onDeleted;
+        this.customer = java.util.Objects.requireNonNull(customer, "Member tidak boleh kosong.");
+        this.currentAdmin = java.util.Objects.requireNonNull(currentAdmin, "Admin tidak boleh kosong.");
+        this.customerDAO = java.util.Objects.requireNonNull(customerDAO, "CustomerDAO tidak boleh kosong.");
+        this.onDeleted = java.util.Objects.requireNonNull(onDeleted, "Callback tidak boleh kosong.");
         this.generatedOtp = String.valueOf(100000 + new SecureRandom().nextInt(900000));
 
         Rectangle usable = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
@@ -109,9 +109,11 @@ public class DeleteMemberDialog extends JDialog {
         memberInfo.setOpaque(false);
         memberInfo.setLayout(new BoxLayout(memberInfo, BoxLayout.Y_AXIS));
         JLabel nameLbl = new JLabel(customer.getNama());
+        nameLbl.putClientProperty("html.disable", Boolean.TRUE);
         nameLbl.setFont(ThemeManager.font(Font.BOLD, 13));
         nameLbl.setForeground(ThemeManager.text());
         JLabel codeLbl = new JLabel(customer.getKodeMember());
+        codeLbl.putClientProperty("html.disable", Boolean.TRUE);
         codeLbl.setFont(ThemeManager.font(Font.PLAIN, 11));
         codeLbl.setForeground(ThemeManager.muted());
         memberInfo.add(nameLbl);
@@ -278,18 +280,38 @@ public class DeleteMemberDialog extends JDialog {
     }
 
     private void executeDelete() {
+        java.awt.Window owner = getOwner();
         try {
             customerDAO.deleteWithAudit(customer, currentAdmin, reasonArea.getText().trim());
-            dispose();
-            onDeleted.run();
+        } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(
-                    getOwner(),
-                    "Member " + customer.getKodeMember() + " berhasil dihapus dan dicatat di Audit Log.",
-                    "Penghapusan Berhasil",
-                    JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception ex) {
+                    this, ex.getMessage(), "Validasi Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        } catch (RuntimeException ex) {
             JOptionPane.showMessageDialog(
                     this, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
+            return;
         }
+
+        dispose();
+        try {
+            onDeleted.run();
+        } catch (RuntimeException refreshEx) {
+            JOptionPane.showMessageDialog(
+                    owner,
+                    "Member "
+                            + customer.getKodeMember()
+                            + " berhasil dihapus, tetapi gagal memuat ulang tampilan:\n"
+                            + refreshEx.getMessage(),
+                    "Peringatan Refresh",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JOptionPane.showMessageDialog(
+                owner,
+                "Member " + customer.getKodeMember() + " berhasil dihapus dan dicatat di Audit Log.",
+                "Penghapusan Berhasil",
+                JOptionPane.INFORMATION_MESSAGE);
     }
 }

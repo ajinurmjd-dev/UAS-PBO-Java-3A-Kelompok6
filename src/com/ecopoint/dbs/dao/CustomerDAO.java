@@ -2,189 +2,275 @@ package com.ecopoint.dbs.dao;
 
 import com.ecopoint.dbs.model.Admin;
 import com.ecopoint.dbs.model.Customer;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import com.ecopoint.dbs.util.DatabaseConfig;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
- * Data Access Object untuk manajemen data Member (Customer) & sinkronisasi status berbasis waktu.
- * Menggunakan data seed in-memory untuk pengujian GUI penuh sebelum integrasi JDBC PostgreSQL.
+ * Data Access Object untuk manajemen data Member (Customer) & sinkronisasi status berbasis waktu
+ * yang terhubung langsung ke PostgreSQL melalui JDBC PreparedStatement.
  */
 public class CustomerDAO {
 
-    private static final List<Customer> CUSTOMERS = new ArrayList<>();
-    private static int nextCustomerId = 6;
-    private static int nextKodeNumber = 1025;
-
-    static {
-        LocalDateTime now = LocalDateTime.now();
-        CUSTOMERS.add(new Customer(
-                1, "DBS-1024", "Nadia Putri", "0812 8840 1294", "AKTIF", 2430,
-                now.minusDays(6), now.minusMonths(10)));
-        CUSTOMERS.add(new Customer(
-                2, "DBS-1023", "Rizky Pratama", "0857 1192 0831", "AKTIF", 1850,
-                now.minusDays(10), now.minusMonths(9)));
-        CUSTOMERS.add(new Customer(
-                3, "DBS-1021", "Fajar Ramadhan", "0813 9931 4022", "NONAKTIF", 437,
-                now.minusDays(121), now.minusMonths(14)));
-        CUSTOMERS.add(new Customer(
-                4, "DBS-1018", "Siti Nurhaliza", "0896 2201 8845", "AKTIF", 3210,
-                now.minusDays(19), now.minusMonths(11)));
-        CUSTOMERS.add(new Customer(
-                5, "DBS-1015", "Dimas Saputra", "0821 6204 3381", "AKTIF", 980,
-                now.minusDays(27), now.minusMonths(8)));
-    }
+    private static final Logger LOGGER = Logger.getLogger(CustomerDAO.class.getName());
 
     public List<Customer> findAll(String keyword) {
-        syncInactiveMembers(Customer.BATAS_HARI_PASIF);
-        String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
+        String kw = keyword == null ? "" : keyword.trim();
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT id_customer, kode_member, nama, no_hp, status_aktif, saldo_poin, "
+                        + "terakhir_setor, tanggal_daftar FROM customer");
+        boolean hasKw = !kw.isEmpty();
+        if (hasKw) {
+            sql.append(" WHERE kode_member ILIKE ? ESCAPE '!' "
+                    + "OR nama ILIKE ? ESCAPE '!' "
+                    + "OR no_hp ILIKE ? ESCAPE '!'");
+        }
+        sql.append(" ORDER BY id_customer DESC");
+
         List<Customer> result = new ArrayList<>();
-        for (Customer c : CUSTOMERS) {
-            if (kw.isEmpty()
-                    || c.getKodeMember().toLowerCase(Locale.ROOT).contains(kw)
-                    || c.getNama().toLowerCase(Locale.ROOT).contains(kw)
-                    || c.getNoHp().toLowerCase(Locale.ROOT).contains(kw)) {
-                result.add(copyOf(c));
+        try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+            if (hasKw) {
+                String pattern = "%" + TransaksiDAO.escapeLike(kw) + "%";
+                stmt.setString(1, pattern);
+                stmt.setString(2, pattern);
+                stmt.setString(3, pattern);
             }
-        }
-        return result;
-    }
-
-    static Customer findManagedByKode(String kodeMember) {
-        if (kodeMember == null) {
-            return null;
-        }
-        for (Customer c : CUSTOMERS) {
-            if (c.getKodeMember().equals(kodeMember)) {
-                return c;
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    result.add(mapRow(rs));
+                }
             }
+            return result;
+        } catch (SQLException ex) {
+            LOGGER.log(Level.SEVERE, "Gagal memuat data member dari PostgreSQL.", ex);
+            throw new IllegalStateException("Gagal memuat data member dari database.", ex);
         }
-        return null;
-    }
-
-    private static Customer copyOf(Customer c) {
-        return new Customer(
-                c.getIdCustomer(),
-                c.getKodeMember(),
-                c.getNama(),
-                c.getNoHp(),
-                c.getStatusAktif(),
-                c.getSaldoPoin(),
-                c.getTerakhirSetor(),
-                c.getTanggalDaftar());
-    }
-
-    private static String normalizePhoneDigits(String phone) {
-        return phone == null ? "" : phone.replaceAll("[^0-9]", "");
     }
 
     public int syncInactiveMembers(int maxIdleDays) {
-        int updated = 0;
-        LocalDateTime now = LocalDateTime.now();
-        for (Customer c : CUSTOMERS) {
-            if (c.getTerakhirSetor() != null) {
-                long idleDays = ChronoUnit.DAYS.between(c.getTerakhirSetor(), now);
-                if (idleDays > maxIdleDays && !"NONAKTIF".equals(c.getStatusAktif())) {
-                    c.setStatusAktif("NONAKTIF");
-                    updated++;
-                }
-            }
+        if (maxIdleDays < 0) {
+            throw new IllegalArgumentException("Batas hari pasif tidak boleh negatif.");
         }
-        return updated;
+        String sql = "UPDATE customer "
+                + "SET status_aktif = 'NONAKTIF' "
+                + "WHERE id_customer IN ("
+                + "    SELECT id_customer FROM customer "
+                + "    WHERE status_aktif = 'AKTIF' "
+                + "      AND terakhir_setor < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day')) "
+                + "    ORDER BY id_customer "
+                + "    FOR UPDATE SKIP LOCKED"
+                + ")";
+        try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, maxIdleDays);
+            return stmt.executeUpdate();
+        } catch (SQLException ex) {
+            LOGGER.log(Level.SEVERE, "Gagal menyinkronkan status pasif member.", ex);
+            throw new IllegalStateException("Gagal menyinkronkan status pasif member di database.", ex);
+        }
     }
 
     public String generateKodeMember() {
-        return "DBS-" + nextKodeNumber;
+        String sql = "SELECT 'DBS-' || nextval('seq_kode_member') AS next_code";
+        try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql);
+                ResultSet rs = stmt.executeQuery()) {
+            if (!rs.next()) {
+                throw new IllegalStateException("Sequence kode member tidak mengembalikan nilai.");
+            }
+            return rs.getString("next_code");
+        } catch (SQLException ex) {
+            LOGGER.log(Level.SEVERE, "Gagal menghasilkan kode member baru.", ex);
+            throw new IllegalStateException("Gagal membuat kode member baru dari database.", ex);
+        }
     }
 
     public void insert(Customer c, Admin a) {
         if (c == null) {
             throw new IllegalArgumentException("Data member tidak boleh kosong.");
         }
+        TransaksiDAO.requireValidAdmin(a);
         String candidateDigits = normalizePhoneDigits(c.getNoHp());
-        for (Customer existing : CUSTOMERS) {
-            if (normalizePhoneDigits(existing.getNoHp()).equals(candidateDigits)) {
-                throw new IllegalArgumentException("Nomor HP sudah terdaftar pada member lain.");
+
+        String checkHpSql = "SELECT 1 FROM customer "
+                + "WHERE regexp_replace(no_hp, '[^0-9]', '', 'g') = ? LIMIT 1";
+        String insertSql = "INSERT INTO customer "
+                + "(kode_member, nama, no_hp, status_aktif, saldo_poin, terakhir_setor, tanggal_daftar) "
+                + "VALUES (?, ?, ?, 'AKTIF', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+
+        TransaksiDAO.inTransaction("Gagal menyimpan member baru ke database.", conn -> {
+            try (PreparedStatement checkStmt = conn.prepareStatement(checkHpSql)) {
+                checkStmt.setString(1, candidateDigits);
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (rs.next()) {
+                        throw new IllegalArgumentException("Nomor HP sudah terdaftar pada member lain.");
+                    }
+                }
             }
-        }
-        Customer saved = new Customer(
-                nextCustomerId++,
-                c.getKodeMember(),
-                c.getNama(),
-                c.getNoHp(),
-                c.getStatusAktif(),
-                c.getSaldoPoin(),
-                c.getTerakhirSetor(),
-                c.getTanggalDaftar());
-        nextKodeNumber++;
-        CUSTOMERS.add(0, saved);
-        TransaksiDAO.recordAuditLog(
-                a,
-                "REGISTER",
-                saved.getKodeMember(),
-                "Registrasi member baru: " + saved.getNama() + " (" + saved.getNoHp() + ")");
+
+            try (PreparedStatement insStmt = conn.prepareStatement(insertSql)) {
+                insStmt.setString(1, c.getKodeMember());
+                insStmt.setString(2, c.getNama());
+                insStmt.setString(3, c.getNoHp());
+                insStmt.executeUpdate();
+            }
+
+            TransaksiDAO.recordAuditLog(
+                    conn,
+                    a,
+                    "REGISTER",
+                    c.getKodeMember(),
+                    "Registrasi member baru: " + c.getNama() + " (" + c.getNoHp() + ")");
+            return null;
+        });
     }
 
     public void updateNoHpAndStatus(Customer c, Admin a) {
         if (c == null) {
             throw new IllegalArgumentException("Member tidak ditemukan.");
         }
+        TransaksiDAO.requireValidAdmin(a);
         String candidateDigits = normalizePhoneDigits(c.getNoHp());
-        for (Customer existing : CUSTOMERS) {
-            if (!existing.getKodeMember().equals(c.getKodeMember())
-                    && normalizePhoneDigits(existing.getNoHp()).equals(candidateDigits)) {
-                throw new IllegalArgumentException("Nomor HP sudah digunakan member lain.");
+
+        String lockSql = "SELECT id_customer, no_hp, status_aktif, "
+                + "(terakhir_setor IS NOT NULL AND terakhir_setor < (CURRENT_TIMESTAMP - (? * INTERVAL '1 day'))) "
+                + "AS is_idle "
+                + "FROM customer WHERE kode_member = ? FOR UPDATE";
+        String dupHpSql = "SELECT 1 FROM customer "
+                + "WHERE kode_member <> ? AND regexp_replace(no_hp, '[^0-9]', '', 'g') = ? LIMIT 1";
+        String updateSql = "UPDATE customer SET no_hp = ?, status_aktif = ? WHERE id_customer = ?";
+
+        TransaksiDAO.inTransaction("Gagal memperbarui data member di database.", conn -> {
+            int idCustomer;
+            String oldHp;
+            boolean isIdle;
+
+            try (PreparedStatement lockStmt = conn.prepareStatement(lockSql)) {
+                lockStmt.setInt(1, Customer.BATAS_HARI_PASIF);
+                lockStmt.setString(2, c.getKodeMember());
+                try (ResultSet rs = lockStmt.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException(
+                                "Member " + c.getKodeMember() + " tidak ditemukan.");
+                    }
+                    idCustomer = rs.getInt("id_customer");
+                    oldHp = rs.getString("no_hp");
+                    isIdle = rs.getBoolean("is_idle");
+                }
             }
-        }
-        Customer existing = findManagedByKode(c.getKodeMember());
-        if (existing == null) {
-            throw new IllegalArgumentException("Member " + c.getKodeMember() + " tidak ditemukan.");
-        }
-        if ("AKTIF".equalsIgnoreCase(c.getStatusAktif())
-                && existing.getTerakhirSetor() != null
-                && ChronoUnit.DAYS.between(existing.getTerakhirSetor(), LocalDateTime.now())
-                        > Customer.BATAS_HARI_PASIF) {
-            throw new IllegalArgumentException(
-                    "Member pasif > "
-                            + Customer.BATAS_HARI_PASIF
-                            + " hari tidak menyetor. Lakukan Setor Sampah untuk mengaktifkan kembali.");
-        }
-        String oldHp = existing.getNoHp();
-        existing.setNoHp(c.getNoHp());
-        existing.setStatusAktif(c.getStatusAktif());
-        TransaksiDAO.recordAuditLog(
-                a,
-                "UPDATE_MEMBER",
-                existing.getKodeMember(),
-                "Update No HP (" + oldHp + " -> " + existing.getNoHp() + ") & status "
-                        + existing.getStatusAktif());
+
+            try (PreparedStatement dupStmt = conn.prepareStatement(dupHpSql)) {
+                dupStmt.setString(1, c.getKodeMember());
+                dupStmt.setString(2, candidateDigits);
+                try (ResultSet rs = dupStmt.executeQuery()) {
+                    if (rs.next()) {
+                        throw new IllegalArgumentException("Nomor HP sudah digunakan member lain.");
+                    }
+                }
+            }
+
+            if ("AKTIF".equalsIgnoreCase(c.getStatusAktif()) && isIdle) {
+                throw new IllegalArgumentException(
+                        "Member pasif > "
+                                + Customer.BATAS_HARI_PASIF
+                                + " hari tidak menyetor. Lakukan Setor Sampah untuk mengaktifkan kembali.");
+            }
+
+            try (PreparedStatement updStmt = conn.prepareStatement(updateSql)) {
+                updStmt.setString(1, c.getNoHp());
+                updStmt.setString(2, c.getStatusAktif());
+                updStmt.setInt(3, idCustomer);
+                if (updStmt.executeUpdate() != 1) {
+                    throw new IllegalStateException("Gagal memperbarui data member.");
+                }
+            }
+
+            TransaksiDAO.recordAuditLog(
+                    conn,
+                    a,
+                    "UPDATE_MEMBER",
+                    c.getKodeMember(),
+                    "Update No HP (" + oldHp + " -> " + c.getNoHp() + ") & status " + c.getStatusAktif());
+            return null;
+        });
     }
 
     public void deleteWithAudit(Customer c, Admin a, String alasan) {
         if (c == null) {
             throw new IllegalArgumentException("Member tidak ditemukan.");
         }
+        TransaksiDAO.requireValidAdmin(a);
         if (alasan == null || alasan.isBlank()) {
             throw new IllegalArgumentException("Alasan penghapusan wajib diisi.");
         }
-        Iterator<Customer> it = CUSTOMERS.iterator();
-        while (it.hasNext()) {
-            Customer existing = it.next();
-            if (existing.getKodeMember().equals(c.getKodeMember())) {
-                it.remove();
-                TransaksiDAO.recordAuditLog(
-                        a,
-                        "DELETE_MEMBER",
-                        existing.getKodeMember(),
-                        String.format(
-                                "Hapus permanen member %s | Sisa poin hangus: %d pts | Alasan: %s",
-                                existing.getNama(), existing.getSaldoPoin(), alasan.trim()));
-                return;
+
+        String lockSql = "SELECT id_customer, kode_member, nama, saldo_poin "
+                + "FROM customer WHERE kode_member = ? FOR UPDATE";
+        String deleteSql = "DELETE FROM customer WHERE id_customer = ?";
+
+        TransaksiDAO.inTransaction("Gagal menghapus member dari database.", conn -> {
+            int idCustomer;
+            String kode;
+            String nama;
+            int saldoHangus;
+
+            try (PreparedStatement lockStmt = conn.prepareStatement(lockSql)) {
+                lockStmt.setString(1, c.getKodeMember());
+                try (ResultSet rs = lockStmt.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new IllegalArgumentException(
+                                "Member " + c.getKodeMember() + " tidak ditemukan.");
+                    }
+                    idCustomer = rs.getInt("id_customer");
+                    kode = rs.getString("kode_member");
+                    nama = rs.getString("nama");
+                    saldoHangus = rs.getInt("saldo_poin");
+                }
             }
-        }
-        throw new IllegalArgumentException("Member " + c.getKodeMember() + " tidak ditemukan.");
+
+            try (PreparedStatement delStmt = conn.prepareStatement(deleteSql)) {
+                delStmt.setInt(1, idCustomer);
+                delStmt.executeUpdate();
+            }
+
+            TransaksiDAO.recordAuditLog(
+                    conn,
+                    a,
+                    "DELETE_MEMBER",
+                    kode,
+                    String.format(
+                            "Hapus permanen member %s | Sisa poin hangus: %d pts | Alasan: %s",
+                            nama,
+                            saldoHangus,
+                            alasan.trim()));
+            return null;
+        });
+    }
+
+    private static Customer mapRow(ResultSet rs) throws SQLException {
+        Timestamp terakhirTs = rs.getTimestamp("terakhir_setor");
+        Timestamp daftarTs = rs.getTimestamp("tanggal_daftar");
+        return new Customer(
+                rs.getInt("id_customer"),
+                rs.getString("kode_member"),
+                rs.getString("nama"),
+                rs.getString("no_hp"),
+                rs.getString("status_aktif"),
+                rs.getInt("saldo_poin"),
+                terakhirTs != null ? terakhirTs.toLocalDateTime() : null,
+                daftarTs != null ? daftarTs.toLocalDateTime() : null);
+    }
+
+    private static String normalizePhoneDigits(String phone) {
+        return phone == null ? "" : phone.replaceAll("[^0-9]", "");
     }
 }

@@ -235,9 +235,22 @@ public class LoginFrame extends JFrame {
     public void handleLogin() {
         String username = usernameField.getText().trim();
         char[] password = passwordField.getPassword();
+        if (username.isEmpty() || password.length == 0) {
+            java.util.Arrays.fill(password, '\0');
+            errorLabel.setText("Username dan password wajib diisi.");
+            return;
+        }
         Admin admin;
         try {
             admin = adminDAO.login(username, password);
+        } catch (RuntimeException ex) {
+            errorLabel.setText("Koneksi PostgreSQL bermasalah.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Gagal Terhubung ke PostgreSQL",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
         } finally {
             java.util.Arrays.fill(password, '\0');
         }

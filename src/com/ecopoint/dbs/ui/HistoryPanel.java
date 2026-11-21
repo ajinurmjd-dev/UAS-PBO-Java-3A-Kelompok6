@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -45,8 +46,10 @@ public class HistoryPanel extends JPanel {
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"));
 
+    private final MainFrame mainFrame;
     private final TransaksiDAO transaksiDAO;
     private String activeSubTab = "TRANSACTIONS";
+    private Timer searchDebounceTimer;
 
     private OutlineButton trxTabBtn;
     private OutlineButton logTabBtn;
@@ -63,11 +66,18 @@ public class HistoryPanel extends JPanel {
     private final List<JLabel> eyebrowLabels = new ArrayList<>();
 
     public HistoryPanel(TransaksiDAO transaksiDAO) {
+        this(null, transaksiDAO);
+    }
+
+    public HistoryPanel(MainFrame mainFrame, TransaksiDAO transaksiDAO) {
+        this.mainFrame = mainFrame;
         this.transaksiDAO = transaksiDAO;
         setOpaque(false);
         setLayout(new BorderLayout());
         initComponents();
-        refreshData();
+        if (mainFrame == null) {
+            refreshData();
+        }
         applyTheme();
     }
 
@@ -142,20 +152,22 @@ public class HistoryPanel extends JPanel {
         searchField = new JTextField();
         searchField.setPreferredSize(new Dimension(300, 36));
         searchField.setToolTipText("Cari transaksi, kode member, atau aktivitas...");
+        searchDebounceTimer = new Timer(220, e -> populateTable());
+        searchDebounceTimer.setRepeats(false);
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                populateTable();
+                searchDebounceTimer.restart();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                populateTable();
+                searchDebounceTimer.restart();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                populateTable();
+                searchDebounceTimer.restart();
             }
         });
 
@@ -209,21 +221,19 @@ public class HistoryPanel extends JPanel {
     }
 
     public void refreshData() {
-        int trxCount = transaksiDAO.findAll("Semua Tipe", "").size();
-        int logCount = transaksiDAO.findAllLogs("").size();
-        trxTabBtn.setText("Riwayat Transaksi (" + trxCount + ")");
-        logTabBtn.setText("Log Aktivitas Admin (" + logCount + ")");
+        try {
+            int trxCount = transaksiDAO.countTransactions();
+            int logCount = transaksiDAO.countAuditLogs();
+            trxTabBtn.setText("Riwayat Transaksi (" + trxCount + ")");
+            logTabBtn.setText("Log Aktivitas Admin (" + logCount + ")");
+        } catch (RuntimeException ex) {
+            reportDatabaseError("Gagal memuat ringkasan riwayat", ex);
+            return;
+        }
 
         boolean isTrx = "TRANSACTIONS".equals(activeSubTab);
         typeFilterCombo.setVisible(isTrx);
-
-        if (isTrx) {
-            trxTabBtn.setSuppliers(ThemeManager::rose, ThemeManager::card, ThemeManager::rose);
-            logTabBtn.setSuppliers(ThemeManager::muted, ThemeManager::subtleBg, ThemeManager::line);
-        } else {
-            logTabBtn.setSuppliers(ThemeManager::rose, ThemeManager::card, ThemeManager::rose);
-            trxTabBtn.setSuppliers(ThemeManager::muted, ThemeManager::subtleBg, ThemeManager::line);
-        }
+        updateTabButtonStyles();
         populateTable();
     }
 
@@ -240,25 +250,44 @@ public class HistoryPanel extends JPanel {
 
     private void populateTable() {
         String kw = searchField == null ? "" : searchField.getText().trim();
-        if ("TRANSACTIONS".equals(activeSubTab)) {
-            String filter = typeFilterCombo == null
-                    ? "Semua Tipe"
-                    : String.valueOf(typeFilterCombo.getSelectedItem());
-            List<Transaksi> rows = transaksiDAO.findAll(filter, kw);
-            tableModel.setDataVector(
-                    buildTransactionRows(rows),
-                    new String[] {"ID TRANSAKSI", "WAKTU", "MEMBER", "TIPE", "DETAIL", "PERUBAHAN", "ADMIN"});
-            configureTransactionColumns();
-            footerCountLabel.setText("Menampilkan " + rows.size() + " riwayat transaksi");
-        } else {
-            List<AuditLog> logs = transaksiDAO.findAllLogs(kw);
-            tableModel.setDataVector(
-                    buildAuditRows(logs),
-                    new String[] {"ID LOG", "WAKTU", "ADMIN", "AKTIVITAS", "TARGET", "DETAIL"});
-            configureAuditColumns();
-            footerCountLabel.setText("Menampilkan " + logs.size() + " log aktivitas admin");
+        try {
+            if ("TRANSACTIONS".equals(activeSubTab)) {
+                String filter = typeFilterCombo == null
+                        ? "Semua Tipe"
+                        : String.valueOf(typeFilterCombo.getSelectedItem());
+                List<Transaksi> rows = transaksiDAO.findAll(filter, kw);
+                tableModel.setDataVector(
+                        buildTransactionRows(rows),
+                        new String[] {"ID TRANSAKSI", "WAKTU", "MEMBER", "TIPE", "DETAIL", "PERUBAHAN", "ADMIN"});
+                configureTransactionColumns();
+                footerCountLabel.setText("Menampilkan " + rows.size() + " riwayat transaksi");
+            } else {
+                List<AuditLog> logs = transaksiDAO.findAllLogs(kw);
+                tableModel.setDataVector(
+                        buildAuditRows(logs),
+                        new String[] {"ID LOG", "WAKTU", "ADMIN", "AKTIVITAS", "TARGET", "DETAIL"});
+                configureAuditColumns();
+                footerCountLabel.setText("Menampilkan " + logs.size() + " log aktivitas admin");
+            }
+            if (mainFrame != null) {
+                mainFrame.updateDbBadge(true);
+            }
+            table.repaint();
+        } catch (RuntimeException ex) {
+            reportDatabaseError("Gagal memuat data tabel riwayat", ex);
         }
-        table.repaint();
+    }
+
+    private void reportDatabaseError(String context, RuntimeException ex) {
+        if (mainFrame != null) {
+            mainFrame.handleDatabaseError(context, ex);
+        } else {
+            JOptionPane.showMessageDialog(
+                    this,
+                    context + ": " + ex.getMessage(),
+                    "Kesalahan Database",
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void configureTransactionColumns() {
@@ -330,7 +359,10 @@ public class HistoryPanel extends JPanel {
         }
         File target = chooser.getSelectedFile();
         if (!target.getName().toLowerCase(Locale.ROOT).endsWith(".csv")) {
-            target = new File(target.getParentFile(), target.getName() + ".csv");
+            File parent = target.getParentFile();
+            target = (parent != null)
+                    ? new File(parent, target.getName() + ".csv")
+                    : new File(target.getName() + ".csv");
         }
         if (target.exists()) {
             int overwrite = JOptionPane.showConfirmDialog(
@@ -371,10 +403,11 @@ public class HistoryPanel extends JPanel {
 
     private String escapeCsv(String v) {
         String safe = v;
-        if (!safe.isEmpty()) {
-            char first = safe.charAt(0);
+        String trimmedLeading = safe.stripLeading();
+        if (!trimmedLeading.isEmpty()) {
+            char first = trimmedLeading.charAt(0);
             if (first == '=' || first == '+' || first == '-' || first == '@'
-                    || first == '\t' || first == '\r') {
+                    || safe.charAt(0) == '\t' || safe.charAt(0) == '\r' || safe.charAt(0) == '\n') {
                 safe = "'" + safe;
             }
         }
@@ -406,6 +439,7 @@ public class HistoryPanel extends JPanel {
                 JTable tbl, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
             JLabel c = (JLabel) super.getTableCellRendererComponent(
                     tbl, value, isSelected, hasFocus, row, col);
+            c.putClientProperty("html.disable", Boolean.TRUE);
             c.setBorder(new EmptyBorder(0, 10, 0, 10));
             c.setBackground(isSelected ? ThemeManager.selectedRowBg() : ThemeManager.card());
             String text = value == null ? "" : value.toString();

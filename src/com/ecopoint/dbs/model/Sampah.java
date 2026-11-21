@@ -1,5 +1,8 @@
 package com.ecopoint.dbs.model;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 /**
  * Abstract base class untuk kategori sampah pada sistem EcoPoint.
  * Menerapkan pilar Abstraction dan menjadi kontrak Polymorphism untuk konversi poin.
@@ -32,9 +35,9 @@ public abstract class Sampah {
     }
 
     /**
-     * Memastikan berat sampah bernilai valid sebelum perhitungan poin.
+     * Memvalidasi dan menormalisasi berat sampah ke skala NUMERIC(10, 2) sebelum perhitungan poin.
      */
-    protected void validasiBerat(double beratKg) {
+    public static BigDecimal normalisasiBerat(double beratKg) {
         if (Double.isNaN(beratKg) || Double.isInfinite(beratKg) || beratKg <= 0) {
             throw new IllegalArgumentException("Berat sampah harus lebih dari 0 kg.");
         }
@@ -42,6 +45,28 @@ public abstract class Sampah {
             throw new IllegalArgumentException(
                     "Berat sampah maksimal " + (int) MAKS_BERAT_KG + " kg per transaksi.");
         }
+        BigDecimal rounded = BigDecimal.valueOf(beratKg).setScale(2, RoundingMode.HALF_UP);
+        if (rounded.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Berat minimal adalah 0.01 kg.");
+        }
+        return rounded;
+    }
+
+    /**
+     * Memastikan berat sampah bernilai valid sebelum perhitungan poin.
+     */
+    protected void validasiBerat(double beratKg) {
+        normalisasiBerat(beratKg);
+    }
+
+    protected int hitungPoinDenganBonus(double beratKg, double persentaseBonus) {
+        BigDecimal beratDb = normalisasiBerat(beratKg);
+        BigDecimal poinDasar = beratDb.multiply(BigDecimal.valueOf(poinPerKg));
+        if (beratDb.compareTo(BigDecimal.valueOf(BATAS_BERAT_BONUS_KG)) >= 0) {
+            BigDecimal pengali = BigDecimal.ONE.add(BigDecimal.valueOf(persentaseBonus));
+            return poinDasar.multiply(pengali).setScale(0, RoundingMode.HALF_UP).intValueExact();
+        }
+        return poinDasar.setScale(0, RoundingMode.HALF_UP).intValueExact();
     }
 
     /**

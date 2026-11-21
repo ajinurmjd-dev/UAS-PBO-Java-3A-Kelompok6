@@ -15,12 +15,7 @@ public class SampahKertas extends Sampah {
 
     @Override
     public int hitungPoin(double beratKg) {
-        validasiBerat(beratKg);
-        double poinDasar = beratKg * getPoinPerKg();
-        if (beratKg >= BATAS_BERAT_BONUS_KG) {
-            return (int) Math.round(poinDasar * (1.0 + PERSENTASE_BONUS));
-        }
-        return (int) Math.round(poinDasar);
+        return hitungPoinDenganBonus(beratKg, PERSENTASE_BONUS);
     }
 
     @Override

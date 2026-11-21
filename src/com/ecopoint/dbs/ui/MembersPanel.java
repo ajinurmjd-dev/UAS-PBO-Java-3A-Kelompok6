@@ -63,6 +63,7 @@ public class MembersPanel extends JPanel {
     private List<Customer> filteredMembers = new ArrayList<>();
     private Customer selectedCustomer;
     private boolean isNewMode = false;
+    private boolean syncingSelection = false;
 
     // Welcome & KPI
     private RoundedPanel welcomeStrip;
@@ -109,7 +110,9 @@ public class MembersPanel extends JPanel {
         setOpaque(false);
         setLayout(new BorderLayout(0, 14));
         initComponents();
-        refreshData();
+        if (mainFrame == null) {
+            refreshData();
+        }
         applyTheme();
     }
 
@@ -288,14 +291,16 @@ public class MembersPanel extends JPanel {
         selectedBox.setBorder(new EmptyBorder(10, 12, 10, 12));
         selectedBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
 
-        formAvatar = new AvatarBadge("NP", 38, new Color(0xDF5057), new Color(0xEE756E));
+        formAvatar = new AvatarBadge("-", 38, new Color(0xDF5057), new Color(0xEE756E));
         JPanel selText = new JPanel();
         selText.setOpaque(false);
         selText.setLayout(new BoxLayout(selText, BoxLayout.Y_AXIS));
-        formMemberName = new JLabel("Nadia Putri");
+        formMemberName = new JLabel("Belum ada member");
+        formMemberName.putClientProperty("html.disable", Boolean.TRUE);
         formMemberName.setFont(ThemeManager.font(Font.BOLD, 13));
         cardTitles.add(formMemberName);
-        formMemberSub = new JLabel("Terdaftar sejak ...");
+        formMemberSub = new JLabel("-");
+        formMemberSub.putClientProperty("html.disable", Boolean.TRUE);
         formMemberSub.setFont(ThemeManager.font(Font.PLAIN, 11));
         mutedLabels.add(formMemberSub);
         selText.add(formMemberName);
@@ -459,7 +464,7 @@ public class MembersPanel extends JPanel {
         memberTable.setDefaultRenderer(Object.class, new MemberTableRenderer());
         configureTableColumns();
         memberTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !syncingSelection) {
                 int row = memberTable.getSelectedRow();
                 if (row >= 0 && row < filteredMembers.size()) {
                     loadMemberToForm(filteredMembers.get(row));
@@ -525,24 +530,28 @@ public class MembersPanel extends JPanel {
     }
 
     public void refreshData() {
-        allMembers = customerDAO.findAll("");
-        updateKpis();
-        applyFilter();
-
-        if (!filteredMembers.isEmpty()) {
-            if (selectedCustomer != null && !isNewMode) {
-                for (int i = 0; i < filteredMembers.size(); i++) {
-                    if (filteredMembers.get(i).getKodeMember().equals(selectedCustomer.getKodeMember())) {
-                        memberTable.setRowSelectionInterval(i, i);
-                        loadMemberToForm(filteredMembers.get(i));
-                        return;
-                    }
-                }
+        List<Customer> loaded;
+        try {
+            loaded = customerDAO.findAll("");
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal memuat data member", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
             }
-            memberTable.setRowSelectionInterval(0, 0);
-            loadMemberToForm(filteredMembers.get(0));
-        } else {
+            return;
+        }
+        if (mainFrame != null) {
+            mainFrame.updateDbBadge(true);
+        }
+        allMembers = loaded;
+        updateKpis();
+        if (allMembers.isEmpty() && !isNewMode) {
+            applyFilter();
             startNewMemberMode();
+        } else {
+            applyFilter();
         }
     }
 
@@ -570,31 +579,74 @@ public class MembersPanel extends JPanel {
                 : String.valueOf(filterStatusCombo.getSelectedItem());
 
         filteredMembers = new ArrayList<>();
-        tableModel.setRowCount(0);
+        syncingSelection = true;
+        try {
+            tableModel.setRowCount(0);
 
-        for (Customer c : allMembers) {
-            String displayStatus = displayStatusLabel(c);
-            boolean matchesStatus = "Semua Status".equals(statusFilter)
-                    || statusFilter.equalsIgnoreCase(displayStatus);
-            boolean matchesKw = kw.isEmpty()
-                    || c.getKodeMember().toLowerCase(Locale.ROOT).contains(kw)
-                    || c.getNama().toLowerCase(Locale.ROOT).contains(kw)
-                    || c.getNoHp().toLowerCase(Locale.ROOT).contains(kw);
+            for (Customer c : allMembers) {
+                String displayStatus = displayStatusLabel(c);
+                boolean matchesStatus = "Semua Status".equals(statusFilter)
+                        || statusFilter.equalsIgnoreCase(displayStatus);
+                boolean matchesKw = kw.isEmpty()
+                        || c.getKodeMember().toLowerCase(Locale.ROOT).contains(kw)
+                        || c.getNama().toLowerCase(Locale.ROOT).contains(kw)
+                        || c.getNoHp().toLowerCase(Locale.ROOT).contains(kw);
 
-            if (matchesStatus && matchesKw) {
-                filteredMembers.add(c);
-                tableModel.addRow(new Object[] {
-                    c.getKodeMember(),
-                    c.getNama(),
-                    c.getNoHp(),
-                    formatLastDeposit(c.getTerakhirSetor()),
-                    displayStatus,
-                    UiFactory.formatNumber(c.getSaldoPoin()) + " pts"
-                });
+                if (matchesStatus && matchesKw) {
+                    filteredMembers.add(c);
+                    tableModel.addRow(new Object[] {
+                        c.getKodeMember(),
+                        c.getNama(),
+                        c.getNoHp(),
+                        formatLastDeposit(c.getTerakhirSetor()),
+                        displayStatus,
+                        UiFactory.formatNumber(c.getSaldoPoin()) + " pts"
+                    });
+                }
             }
+            footerCountLabel.setText(
+                    "Menampilkan " + filteredMembers.size() + " dari " + allMembers.size() + " member");
+
+            if (!isNewMode) {
+                if (filteredMembers.isEmpty()) {
+                    clearSelectionForEmptyFilter();
+                } else {
+                    int idxToSelect = 0;
+                    if (selectedCustomer != null) {
+                        for (int i = 0; i < filteredMembers.size(); i++) {
+                            if (filteredMembers.get(i).getKodeMember().equals(selectedCustomer.getKodeMember())) {
+                                idxToSelect = i;
+                                break;
+                            }
+                        }
+                    }
+                    memberTable.setRowSelectionInterval(idxToSelect, idxToSelect);
+                    loadMemberToForm(filteredMembers.get(idxToSelect));
+                }
+            }
+        } finally {
+            syncingSelection = false;
         }
-        footerCountLabel.setText(
-                "Menampilkan " + filteredMembers.size() + " dari " + allMembers.size() + " member");
+    }
+
+    private void clearSelectionForEmptyFilter() {
+        this.selectedCustomer = null;
+        formAvatar.setText("-");
+        formMemberName.setText("Tidak ada member cocok");
+        formMemberSub.setText("Ubah kata kunci pencarian atau filter");
+        updateStatusPill("-");
+        codeField.setText("");
+        nameField.setText("");
+        phoneField.setText("");
+        statusCombo.setSelectedItem("AKTIF");
+        statusCombo.setEnabled(false);
+        lastDepositField.setText("-");
+        pointsField.setText("0 pts");
+        primaryFormBtn.setText("Update");
+        primaryFormBtn.setEnabled(false);
+        deleteBtn.setEnabled(false);
+        UiFactory.styleTextField(nameField, true);
+        UiFactory.styleComboBox(statusCombo);
     }
 
     private void loadMemberToForm(Customer c) {
@@ -617,16 +669,34 @@ public class MembersPanel extends JPanel {
         pointsField.setText(UiFactory.formatNumber(c.getSaldoPoin()) + " pts");
 
         primaryFormBtn.setText("Update");
+        primaryFormBtn.setEnabled(true);
+        deleteBtn.setEnabled(true);
         UiFactory.styleTextField(nameField, true);
         UiFactory.styleComboBox(statusCombo);
     }
 
     private void startNewMemberMode() {
+        String nextCode;
+        try {
+            nextCode = customerDAO.generateKodeMember();
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal membuat kode member baru", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
         this.isNewMode = true;
         this.selectedCustomer = null;
-        memberTable.clearSelection();
+        syncingSelection = true;
+        try {
+            memberTable.clearSelection();
+        } finally {
+            syncingSelection = false;
+        }
 
-        String nextCode = customerDAO.generateKodeMember();
         formAvatar.setText("MB");
         formMemberName.setText("Member Baru");
         formMemberSub.setText("Lengkapi data untuk mendaftarkan");
@@ -641,6 +711,8 @@ public class MembersPanel extends JPanel {
         pointsField.setText("0 pts");
 
         primaryFormBtn.setText("Simpan");
+        primaryFormBtn.setEnabled(true);
+        deleteBtn.setEnabled(false);
         UiFactory.styleTextField(nameField, false);
         UiFactory.styleComboBox(statusCombo);
         nameField.requestFocusInWindow();
@@ -655,23 +727,54 @@ public class MembersPanel extends JPanel {
     }
 
     private void saveOrUpdateMember() {
-        try {
-            if (isNewMode) {
-                Customer baru = new Customer(
+        if (isNewMode) {
+            Customer baru;
+            try {
+                baru = new Customer(
                         codeField.getText().trim(),
                         nameField.getText().trim(),
                         phoneField.getText().trim());
                 customerDAO.insert(baru, currentAdmin);
-                this.isNewMode = false;
-                this.selectedCustomer = baru;
-                mainFrame.refreshAllData();
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Validasi Data", JOptionPane.WARNING_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                if (mainFrame != null) {
+                    mainFrame.handleDatabaseError("Gagal mendaftarkan member baru", ex);
+                } else {
+                    JOptionPane.showMessageDialog(
+                            this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+                }
+                return;
+            }
+
+            this.isNewMode = false;
+            this.selectedCustomer = baru;
+            try {
+                if (mainFrame != null) {
+                    mainFrame.refreshAllData();
+                }
+            } catch (RuntimeException refreshEx) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Member baru " + baru.getKodeMember() + " berhasil didaftarkan!",
-                        "Registrasi Berhasil",
-                        JOptionPane.INFORMATION_MESSAGE);
-            } else if (selectedCustomer != null) {
-                Customer candidate = new Customer(
+                        "Member "
+                                + baru.getKodeMember()
+                                + " berhasil didaftarkan, tetapi gagal memuat ulang tabel:\n"
+                                + refreshEx.getMessage(),
+                        "Peringatan Refresh",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Member baru " + baru.getKodeMember() + " berhasil didaftarkan!",
+                    "Registrasi Berhasil",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } else if (selectedCustomer != null) {
+            Customer candidate;
+            try {
+                candidate = new Customer(
                         selectedCustomer.getIdCustomer(),
                         selectedCustomer.getKodeMember(),
                         selectedCustomer.getNama(),
@@ -681,16 +784,40 @@ public class MembersPanel extends JPanel {
                         selectedCustomer.getTerakhirSetor(),
                         selectedCustomer.getTanggalDaftar());
                 customerDAO.updateNoHpAndStatus(candidate, currentAdmin);
-                mainFrame.refreshAllData();
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Validasi Data", JOptionPane.WARNING_MESSAGE);
+                return;
+            } catch (RuntimeException ex) {
+                if (mainFrame != null) {
+                    mainFrame.handleDatabaseError("Gagal memperbarui data member", ex);
+                } else {
+                    JOptionPane.showMessageDialog(
+                            this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+                }
+                return;
+            }
+
+            try {
+                if (mainFrame != null) {
+                    mainFrame.refreshAllData();
+                }
+            } catch (RuntimeException refreshEx) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Data member " + candidate.getKodeMember() + " berhasil diperbarui.",
-                        "Update Berhasil",
-                        JOptionPane.INFORMATION_MESSAGE);
+                        "Data member "
+                                + candidate.getKodeMember()
+                                + " berhasil diperbarui, tetapi gagal memuat ulang tabel:\n"
+                                + refreshEx.getMessage(),
+                        "Peringatan Refresh",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
             }
-        } catch (Exception ex) {
             JOptionPane.showMessageDialog(
-                    this, ex.getMessage(), "Validasi Data", JOptionPane.WARNING_MESSAGE);
+                    this,
+                    "Data member " + candidate.getKodeMember() + " berhasil diperbarui.",
+                    "Update Berhasil",
+                    JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -775,6 +902,7 @@ public class MembersPanel extends JPanel {
                 JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
             JLabel c = (JLabel) super.getTableCellRendererComponent(
                     table, value, isSelected, hasFocus, row, col);
+            c.putClientProperty("html.disable", Boolean.TRUE);
             c.setBorder(new EmptyBorder(0, 10, 0, 10));
             c.setBackground(isSelected ? ThemeManager.selectedRowBg() : ThemeManager.card());
             String text = value == null ? "" : value.toString();

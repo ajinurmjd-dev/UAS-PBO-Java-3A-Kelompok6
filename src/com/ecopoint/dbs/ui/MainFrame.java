@@ -9,6 +9,7 @@ import com.ecopoint.dbs.ui.UiFactory.OutlineButton;
 import com.ecopoint.dbs.ui.UiFactory.PillLabel;
 import com.ecopoint.dbs.ui.UiFactory.RoundedPanel;
 import com.ecopoint.dbs.ui.UiFactory.ThemeTogglePill;
+import com.ecopoint.dbs.util.DatabaseConfig;
 import com.ecopoint.dbs.util.ThemeManager;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -24,6 +25,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -86,7 +88,7 @@ public class MainFrame extends JFrame {
     private AboutPanel aboutPanel;
 
     public MainFrame(Admin currentAdmin) {
-        this.currentAdmin = currentAdmin;
+        this.currentAdmin = Objects.requireNonNull(currentAdmin, "Sesi admin tidak boleh kosong.");
         this.customerDAO = new CustomerDAO();
         this.transaksiDAO = new TransaksiDAO();
 
@@ -97,6 +99,7 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null);
         initComponents();
         applyTheme();
+        syncInactiveOnStartup();
         switchPage(PAGE_MEMBERS);
     }
 
@@ -119,7 +122,7 @@ public class MainFrame extends JFrame {
         membersPanel = new MembersPanel(this, currentAdmin, customerDAO);
         depositPanel = new DepositPanel(this, currentAdmin, customerDAO, transaksiDAO);
         withdrawPanel = new WithdrawPanel(this, currentAdmin, customerDAO, transaksiDAO);
-        historyPanel = new HistoryPanel(transaksiDAO);
+        historyPanel = new HistoryPanel(this, transaksiDAO);
         aboutPanel = new AboutPanel();
 
         cardHost.add(membersPanel, PAGE_MEMBERS);
@@ -248,8 +251,10 @@ public class MainFrame extends JFrame {
         adminInfo.setOpaque(false);
         adminInfo.setLayout(new BoxLayout(adminInfo, BoxLayout.Y_AXIS));
         adminNameLbl = new JLabel(currentAdmin.getNamaAdmin());
+        adminNameLbl.putClientProperty("html.disable", Boolean.TRUE);
         adminNameLbl.setFont(ThemeManager.font(Font.BOLD, 11));
         adminRoleLbl = new JLabel(currentAdmin.getRole());
+        adminRoleLbl.putClientProperty("html.disable", Boolean.TRUE);
         adminRoleLbl.setFont(ThemeManager.font(Font.PLAIN, 9));
         adminInfo.add(adminNameLbl);
         adminInfo.add(adminRoleLbl);
@@ -310,11 +315,11 @@ public class MainFrame extends JFrame {
         themeToggle.setAlignmentX(RIGHT_ALIGNMENT);
 
         dbBadge = new PillLabel(
-                "● PostgreSQL: Standby (In-Memory)",
+                "● PostgreSQL: Memeriksa...",
                 ThemeManager::greenSoft,
                 ThemeManager::green,
                 () -> ThemeManager.isDarkMode() ? new Color(0x2F5E41) : new Color(0x86EFAC));
-        dbBadge.setToolTipText("Siap disambungkan ke PostgreSQL via JDBC pada tahap akhir");
+        updateDbBadge(DatabaseConfig.testConnection());
         dbBadge.setAlignmentX(RIGHT_ALIGNMENT);
 
         rightStack.add(themeToggle);
@@ -365,11 +370,57 @@ public class MainFrame extends JFrame {
         SwingUtilities.invokeLater(() -> contentScroll.getVerticalScrollBar().setValue(0));
     }
 
+    public void updateDbBadge(boolean connected) {
+        if (dbBadge == null) {
+            return;
+        }
+        if (connected) {
+            dbBadge.setText("● PostgreSQL: Connected (" + DatabaseConfig.getDatabaseName() + ")");
+            dbBadge.setSuppliers(
+                    ThemeManager::greenSoft,
+                    ThemeManager::green,
+                    () -> ThemeManager.isDarkMode() ? new Color(0x2F5E41) : new Color(0x86EFAC));
+            dbBadge.setToolTipText(
+                    "Terhubung live ke PostgreSQL (" + DatabaseConfig.getConnectionSummary() + ")");
+        } else {
+            dbBadge.setText("● PostgreSQL: Disconnected");
+            dbBadge.setSuppliers(ThemeManager::roseSoft, ThemeManager::danger, ThemeManager::dangerBorder);
+            dbBadge.setToolTipText(
+                    "Gagal terhubung ke PostgreSQL (" + DatabaseConfig.getConnectionSummary() + ")");
+        }
+        dbBadge.repaint();
+    }
+
+    public void handleDatabaseError(String context, RuntimeException ex) {
+        updateDbBadge(false);
+        String detail = (ex != null && ex.getMessage() != null && !ex.getMessage().isBlank())
+                ? ex.getMessage()
+                : "Koneksi ke database PostgreSQL bermasalah.";
+        JOptionPane.showMessageDialog(
+                this,
+                context + ":\n" + detail,
+                "Kesalahan Database",
+                JOptionPane.ERROR_MESSAGE);
+    }
+
+    private void syncInactiveOnStartup() {
+        try {
+            customerDAO.syncInactiveMembers(Customer.BATAS_HARI_PASIF);
+            updateDbBadge(true);
+        } catch (RuntimeException ex) {
+            handleDatabaseError("Gagal menyinkronkan status keanggotaan awal", ex);
+        }
+    }
+
     public void refreshAllData() {
-        membersPanel.refreshData();
-        depositPanel.refreshData();
-        withdrawPanel.refreshData();
-        historyPanel.refreshData();
+        switch (activePage) {
+            case PAGE_MEMBERS -> membersPanel.refreshData();
+            case PAGE_DEPOSIT -> depositPanel.refreshData();
+            case PAGE_WITHDRAW -> withdrawPanel.refreshData();
+            case PAGE_HISTORY -> historyPanel.refreshData();
+            default -> {
+            }
+        }
     }
 
     public void showDeleteVerificationDialog(Customer c) {

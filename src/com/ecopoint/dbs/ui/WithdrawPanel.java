@@ -45,6 +45,8 @@ public class WithdrawPanel extends JPanel {
     private final TransaksiDAO transaksiDAO;
 
     private String selectedMethod = "E-WALLET";
+    private String lastSelectedMemberCode;
+    private boolean refreshingCombo = false;
 
     private JComboBox<Customer> memberCombo;
     private AvatarBadge miniAvatar;
@@ -88,7 +90,9 @@ public class WithdrawPanel extends JPanel {
         setOpaque(false);
         setLayout(new GridBagLayout());
         initComponents();
-        refreshData();
+        if (mainFrame == null) {
+            refreshData();
+        }
         applyTheme();
     }
 
@@ -137,27 +141,34 @@ public class WithdrawPanel extends JPanel {
         memberCombo = new JComboBox<>();
         memberCombo.setPreferredSize(new Dimension(200, 38));
         memberCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        memberCombo.addActionListener(e -> onMemberChanged());
+        memberCombo.addActionListener(e -> {
+            if (!refreshingCombo) {
+                syncMemberCard(false);
+            }
+        });
 
         RoundedPanel miniCard = new RoundedPanel(10, ThemeManager::subtleBg, ThemeManager::line);
         miniCard.setLayout(new BorderLayout(12, 0));
         miniCard.setBorder(new EmptyBorder(10, 14, 10, 14));
         miniCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
 
-        miniAvatar = new AvatarBadge("NP", 36, new Color(0xDF5057), new Color(0xEE756E));
+        miniAvatar = new AvatarBadge("-", 36, new Color(0xDF5057), new Color(0xEE756E));
         JPanel miniInfo = new JPanel();
         miniInfo.setOpaque(false);
         miniInfo.setLayout(new BoxLayout(miniInfo, BoxLayout.Y_AXIS));
         miniNameLbl = new JLabel("-");
+        miniNameLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniNameLbl.setFont(ThemeManager.font(Font.BOLD, 13));
         primaryLabels.add(miniNameLbl);
         miniSubLbl = new JLabel("-");
+        miniSubLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniSubLbl.setFont(ThemeManager.font(Font.PLAIN, 11));
         mutedLabels.add(miniSubLbl);
         miniInfo.add(miniNameLbl);
         miniInfo.add(miniSubLbl);
 
         miniPtsLbl = new JLabel("0 pts");
+        miniPtsLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniPtsLbl.setFont(ThemeManager.font(Font.BOLD, 13));
         goldLabels.add(miniPtsLbl);
 
@@ -279,6 +290,7 @@ public class WithdrawPanel extends JPanel {
         resetBtn.addActionListener(e -> {
             pointsField.setText("1000");
             selectedMethod = "E-WALLET";
+            syncMemberCard(true);
             updateMethodUI();
             recalculate();
         });
@@ -436,41 +448,66 @@ public class WithdrawPanel extends JPanel {
     }
 
     public void refreshData() {
+        List<Customer> list;
+        try {
+            list = customerDAO.findAll("");
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal memuat daftar member", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+        if (mainFrame != null) {
+            mainFrame.updateDbBadge(true);
+        }
+
         Customer prev = (Customer) memberCombo.getSelectedItem();
         String prevCode = prev != null ? prev.getKodeMember() : null;
 
-        memberCombo.removeAllItems();
-        List<Customer> list = customerDAO.findAll("");
-        int restoreIdx = 0;
-        for (int i = 0; i < list.size(); i++) {
-            Customer c = list.get(i);
-            memberCombo.addItem(c);
-            if (prevCode != null && prevCode.equals(c.getKodeMember())) {
-                restoreIdx = i;
+        refreshingCombo = true;
+        try {
+            memberCombo.removeAllItems();
+            int restoreIdx = 0;
+            for (int i = 0; i < list.size(); i++) {
+                Customer c = list.get(i);
+                memberCombo.addItem(c);
+                if (prevCode != null && prevCode.equals(c.getKodeMember())) {
+                    restoreIdx = i;
+                }
             }
+            if (memberCombo.getItemCount() > 0) {
+                memberCombo.setSelectedIndex(restoreIdx);
+            }
+        } finally {
+            refreshingCombo = false;
         }
-        if (memberCombo.getItemCount() > 0) {
-            memberCombo.setSelectedIndex(restoreIdx);
-        }
-        onMemberChanged();
+        syncMemberCard(false);
         updateMethodUI();
     }
 
-    private void onMemberChanged() {
+    private void syncMemberCard(boolean forcePhoneReset) {
         Customer c = (Customer) memberCombo.getSelectedItem();
         if (c == null) {
+            lastSelectedMemberCode = null;
             miniAvatar.setText("-");
             miniNameLbl.setText("Belum ada member");
             miniSubLbl.setText("-");
             miniPtsLbl.setText("0 pts");
             ewalletNumberField.setText("");
         } else {
+            boolean memberChanged = !c.getKodeMember().equals(lastSelectedMemberCode);
+            lastSelectedMemberCode = c.getKodeMember();
             miniAvatar.setText(UiFactory.initials(c.getNama()));
             miniNameLbl.setText(c.getNama());
             String statusText = "AKTIF".equals(c.getStatusOtomatis()) ? "Member Aktif" : "Member Pasif";
             miniSubLbl.setText(c.getKodeMember() + " · " + statusText);
             miniPtsLbl.setText(UiFactory.formatNumber(c.getSaldoPoin()) + " pts");
-            ewalletNumberField.setText(c.getNoHp());
+            if (forcePhoneReset || memberChanged) {
+                ewalletNumberField.setText(c.getNoHp());
+            }
         }
         recalculate();
     }
@@ -495,8 +532,12 @@ public class WithdrawPanel extends JPanel {
         int pts = parsePoints();
         long rupiah = (long) Math.max(0, pts) * Customer.NILAI_RUPIAH_PER_POIN;
 
+        boolean isActive = c != null && "AKTIF".equalsIgnoreCase(c.getStatusOtomatis());
         bannerRupiahLbl.setText("Rp " + UiFactory.formatNumber(rupiah));
-        bannerDetailLbl.setText(UiFactory.formatNumber(Math.max(0, pts)) + " pts × Rp 10/poin");
+        bannerDetailLbl.setText(
+                (c != null && !isActive)
+                        ? "Member NONAKTIF - setor sampah terlebih dahulu"
+                        : UiFactory.formatNumber(Math.max(0, pts)) + " pts × Rp 10/poin");
 
         sumMemberVal.setText(c != null ? c.getNama() : "-");
         sumInitialVal.setText(UiFactory.formatNumber(saldo) + " pts");
@@ -504,7 +545,7 @@ public class WithdrawPanel extends JPanel {
         sumDeductVal.setText("-" + UiFactory.formatNumber(Math.max(0, pts)) + " pts");
         sumRemainingVal.setText(UiFactory.formatNumber(Math.max(0, saldo - Math.max(0, pts))) + " pts");
 
-        boolean valid = c != null && pts >= Customer.MINIMAL_TARIK_POIN && pts <= saldo;
+        boolean valid = isActive && pts >= Customer.MINIMAL_TARIK_POIN && pts <= saldo;
         submitBtn.setEnabled(valid);
     }
 
@@ -540,20 +581,47 @@ public class WithdrawPanel extends JPanel {
                 : "Tunai di loket";
         try {
             transaksiDAO.catatTarik(c, currentAdmin, pts, selectedMethod, ket);
-            mainFrame.refreshAllData();
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this, ex.getMessage(), "Validasi Penarikan", JOptionPane.WARNING_MESSAGE);
+            return;
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal memproses penarikan poin", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+
+        try {
+            if (mainFrame != null) {
+                mainFrame.refreshAllData();
+            }
+        } catch (RuntimeException refreshEx) {
             JOptionPane.showMessageDialog(
                     this,
                     String.format(
-                            "Penarikan %s pts (Rp %s) via %s untuk %s berhasil diproses!",
+                            "Penarikan %s pts (Rp %s) berhasil diproses, tetapi gagal memuat ulang tampilan:\n%s",
                             UiFactory.formatNumber(pts),
                             UiFactory.formatNumber((long) pts * Customer.NILAI_RUPIAH_PER_POIN),
-                            selectedMethod,
-                            c.getNama()),
-                    "Penarikan Berhasil",
-                    JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menarik Poin", JOptionPane.ERROR_MESSAGE);
+                            refreshEx.getMessage()),
+                    "Peringatan Refresh",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
         }
+
+        JOptionPane.showMessageDialog(
+                this,
+                String.format(
+                        "Penarikan %s pts (Rp %s) via %s untuk %s berhasil diproses!",
+                        UiFactory.formatNumber(pts),
+                        UiFactory.formatNumber((long) pts * Customer.NILAI_RUPIAH_PER_POIN),
+                        selectedMethod,
+                        c.getNama()),
+                "Penarikan Berhasil",
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     public void applyTheme() {

@@ -1,7 +1,16 @@
 # Environment & Credentials (NEVER commit .env!)
 .env
 .env.*
+*.env
 !.env.example
+
+# Backups, Dumps, Keys & Certificates
+*.dump
+*.bak
+*.jks
+*.p12
+*.pem
+*.key
 
 # Java Build Outputs
 bin/

@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Utility untuk membaca konfigurasi sensitif dari file .env lokal
@@ -13,6 +15,7 @@ import java.util.Map;
  */
 public final class EnvLoader {
 
+    private static final Logger LOGGER = Logger.getLogger(EnvLoader.class.getName());
     private static final Map<String, String> CACHE = new HashMap<>();
     private static boolean loaded = false;
 
@@ -48,20 +51,21 @@ public final class EnvLoader {
                     }
                 }
             } catch (IOException e) {
-                throw new IllegalStateException("Gagal membaca file .env: " + e.getMessage(), e);
+                LOGGER.log(Level.SEVERE, "Gagal membaca file konfigurasi .env.", e);
+                throw new IllegalStateException("Gagal membaca konfigurasi lingkungan aplikasi.", e);
             }
         }
         loaded = true;
     }
 
     /**
-     * Mengambil nilai variabel konfigurasi dari .env atau environment variable sistem.
+     * Mengambil nilai variabel konfigurasi dari environment variable sistem atau file .env.
      */
     public static String load(String key) {
-        ensureLoaded();
-        String value = CACHE.get(key);
+        String value = System.getenv(key);
         if (value == null || value.isBlank()) {
-            value = System.getenv(key);
+            ensureLoaded();
+            value = CACHE.get(key);
         }
         return value;
     }

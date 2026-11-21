@@ -22,6 +22,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +55,7 @@ public class DepositPanel extends JPanel {
         new SampahKertas(), new SampahPlastik(), new SampahLogam()
     };
     private Sampah selectedSampah = wasteTypes[0];
+    private boolean refreshingCombo = false;
 
     private JComboBox<Customer> memberCombo;
     private AvatarBadge miniAvatar;
@@ -97,7 +100,9 @@ public class DepositPanel extends JPanel {
         setOpaque(false);
         setLayout(new GridBagLayout());
         initComponents();
-        refreshData();
+        if (mainFrame == null) {
+            refreshData();
+        }
         applyTheme();
     }
 
@@ -146,27 +151,34 @@ public class DepositPanel extends JPanel {
         memberCombo = new JComboBox<>();
         memberCombo.setPreferredSize(new Dimension(200, 38));
         memberCombo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        memberCombo.addActionListener(e -> updateMemberCard());
+        memberCombo.addActionListener(e -> {
+            if (!refreshingCombo) {
+                updateMemberCard();
+            }
+        });
 
         RoundedPanel miniCard = new RoundedPanel(10, ThemeManager::subtleBg, ThemeManager::line);
         miniCard.setLayout(new BorderLayout(12, 0));
         miniCard.setBorder(new EmptyBorder(10, 14, 10, 14));
         miniCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
 
-        miniAvatar = new AvatarBadge("NP", 36, new Color(0xDF5057), new Color(0xEE756E));
+        miniAvatar = new AvatarBadge("-", 36, new Color(0xDF5057), new Color(0xEE756E));
         JPanel miniInfo = new JPanel();
         miniInfo.setOpaque(false);
         miniInfo.setLayout(new BoxLayout(miniInfo, BoxLayout.Y_AXIS));
         miniNameLbl = new JLabel("-");
+        miniNameLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniNameLbl.setFont(ThemeManager.font(Font.BOLD, 13));
         primaryLabels.add(miniNameLbl);
         miniSubLbl = new JLabel("-");
+        miniSubLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniSubLbl.setFont(ThemeManager.font(Font.PLAIN, 11));
         mutedLabels.add(miniSubLbl);
         miniInfo.add(miniNameLbl);
         miniInfo.add(miniSubLbl);
 
         miniPtsLbl = new JLabel("0 pts");
+        miniPtsLbl.putClientProperty("html.disable", Boolean.TRUE);
         miniPtsLbl.setFont(ThemeManager.font(Font.BOLD, 13));
         goldLabels.add(miniPtsLbl);
 
@@ -441,21 +453,41 @@ public class DepositPanel extends JPanel {
     }
 
     public void refreshData() {
+        List<Customer> list;
+        try {
+            list = customerDAO.findAll("");
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal memuat daftar member", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+        if (mainFrame != null) {
+            mainFrame.updateDbBadge(true);
+        }
+
         Customer prev = (Customer) memberCombo.getSelectedItem();
         String prevCode = prev != null ? prev.getKodeMember() : null;
 
-        memberCombo.removeAllItems();
-        List<Customer> list = customerDAO.findAll("");
-        int restoreIdx = 0;
-        for (int i = 0; i < list.size(); i++) {
-            Customer c = list.get(i);
-            memberCombo.addItem(c);
-            if (prevCode != null && prevCode.equals(c.getKodeMember())) {
-                restoreIdx = i;
+        refreshingCombo = true;
+        try {
+            memberCombo.removeAllItems();
+            int restoreIdx = 0;
+            for (int i = 0; i < list.size(); i++) {
+                Customer c = list.get(i);
+                memberCombo.addItem(c);
+                if (prevCode != null && prevCode.equals(c.getKodeMember())) {
+                    restoreIdx = i;
+                }
             }
-        }
-        if (memberCombo.getItemCount() > 0) {
-            memberCombo.setSelectedIndex(restoreIdx);
+            if (memberCombo.getItemCount() > 0) {
+                memberCombo.setSelectedIndex(restoreIdx);
+            }
+        } finally {
+            refreshingCombo = false;
         }
         updateMemberCard();
         updateWasteCardStyles();
@@ -515,12 +547,16 @@ public class DepositPanel extends JPanel {
         }
 
         try {
-            int totalPoin = selectedSampah.hitungPoin(weight);
-            int basePoin = (int) Math.round(weight * selectedSampah.getPoinPerKg());
+            BigDecimal beratDb = Sampah.normalisasiBerat(weight);
+            int totalPoin = selectedSampah.hitungPoin(beratDb.doubleValue());
+            int basePoin = beratDb
+                    .multiply(BigDecimal.valueOf(selectedSampah.getPoinPerKg()))
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .intValueExact();
             int bonusPoin = Math.max(0, totalPoin - basePoin);
             long rupiah = (long) totalPoin * Customer.NILAI_RUPIAH_PER_POIN;
 
-            calcWeightVal.setText(String.format(Locale.US, "%.2f kg", weight));
+            calcWeightVal.setText(String.format(Locale.US, "%.2f kg", beratDb.doubleValue()));
             calcBaseVal.setText(UiFactory.formatNumber(basePoin) + " pts");
             calcBonusVal.setText("+" + UiFactory.formatNumber(bonusPoin) + " pts");
             calcTotalVal.setText(UiFactory.formatNumber(totalPoin) + " pts");
@@ -528,6 +564,12 @@ public class DepositPanel extends JPanel {
             bannerRupiahLbl.setText("Setara Rp " + UiFactory.formatNumber(rupiah));
             submitBtn.setEnabled(memberCombo.getSelectedItem() != null && totalPoin > 0);
         } catch (IllegalArgumentException ex) {
+            calcWeightVal.setText("0 kg");
+            calcBaseVal.setText("0 pts");
+            calcBonusVal.setText("+0 pts");
+            calcTotalVal.setText("0 pts");
+            bannerPointsLbl.setText("0 pts");
+            bannerRupiahLbl.setText(ex.getMessage());
             submitBtn.setEnabled(false);
         }
     }
@@ -555,30 +597,63 @@ public class DepositPanel extends JPanel {
 
     private void submitDeposit() {
         Customer selected = (Customer) memberCombo.getSelectedItem();
-        double weight = parseWeight();
-        if (selected == null || weight <= 0) {
+        double rawWeight = parseWeight();
+        if (selected == null) {
             JOptionPane.showMessageDialog(
-                    this, "Pilih member dan masukkan berat > 0 kg.", "Validasi", JOptionPane.WARNING_MESSAGE);
+                    this, "Pilih member terlebih dahulu.", "Validasi", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        BigDecimal beratDb;
+        int expectedPoints;
         try {
-            int expectedPoints = selectedSampah.hitungPoin(weight);
-            transaksiDAO.catatSetor(selected, currentAdmin, selectedSampah, weight, notesArea.getText());
-            notesArea.setText("");
-            mainFrame.refreshAllData();
+            beratDb = Sampah.normalisasiBerat(rawWeight);
+            expectedPoints = selectedSampah.hitungPoin(beratDb.doubleValue());
+            transaksiDAO.catatSetor(
+                    selected, currentAdmin, selectedSampah, beratDb.doubleValue(), notesArea.getText());
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this, ex.getMessage(), "Validasi Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        } catch (RuntimeException ex) {
+            if (mainFrame != null) {
+                mainFrame.handleDatabaseError("Gagal menyimpan setoran sampah", ex);
+            } else {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+
+        notesArea.setText("");
+        try {
+            if (mainFrame != null) {
+                mainFrame.refreshAllData();
+            }
+        } catch (RuntimeException refreshEx) {
             JOptionPane.showMessageDialog(
                     this,
                     String.format(
-                            "Setoran %s (%.2f kg) berhasil!\n+%s pts ditambahkan ke %s.",
+                            Locale.US,
+                            "Setoran %s (%.2f kg) berhasil dicatat, tetapi gagal memuat ulang tampilan:\n%s",
                             selectedSampah.getNamaKategori(),
-                            weight,
-                            UiFactory.formatNumber(expectedPoints),
-                            selected.getNama()),
-                    "Setoran Berhasil",
-                    JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                            beratDb.doubleValue(),
+                            refreshEx.getMessage()),
+                    "Peringatan Refresh",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
         }
+
+        JOptionPane.showMessageDialog(
+                this,
+                String.format(
+                        Locale.US,
+                        "Setoran %s (%.2f kg) berhasil!\n+%s pts ditambahkan ke %s.",
+                        selectedSampah.getNamaKategori(),
+                        beratDb.doubleValue(),
+                        UiFactory.formatNumber(expectedPoints),
+                        selected.getNama()),
+                "Setoran Berhasil",
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     public void applyTheme() {
