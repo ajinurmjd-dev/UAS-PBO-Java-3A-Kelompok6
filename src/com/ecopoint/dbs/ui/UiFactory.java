@@ -307,12 +307,15 @@ public final class UiFactory {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setPaint(new GradientPaint(0, 0, gradStart, getWidth(), getHeight(), gradEnd));
-            g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+            int d = Math.max(1, Math.min(getWidth(), getHeight()) - 1);
+            int ox = (getWidth() - d) / 2;
+            int oy = (getHeight() - d) / 2;
+            g2.setPaint(new GradientPaint(ox, oy, gradStart, ox + d, oy + d, gradEnd));
+            g2.fillOval(ox, oy, d, d);
             g2.setColor(textColor);
             FontMetrics fm = g2.getFontMetrics(getFont());
-            int x = (getWidth() - fm.stringWidth(getText())) / 2;
-            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+            int x = ox + (d - fm.stringWidth(getText())) / 2;
+            int y = oy + (d - fm.getHeight()) / 2 + fm.getAscent();
             g2.setFont(getFont());
             g2.drawString(getText(), x, y);
             g2.dispose();
@@ -375,9 +378,9 @@ public final class UiFactory {
         private final JButton darkBtn;
 
         public ThemeTogglePill(Runnable onThemeChanged) {
-            super(20, ThemeManager::sidebar, ThemeManager::line);
-            setLayout(new FlowLayout(FlowLayout.CENTER, 2, 2));
-            setBorder(new EmptyBorder(1, 3, 1, 3));
+            super(18, ThemeManager::sidebar, ThemeManager::line);
+            setLayout(new FlowLayout(FlowLayout.CENTER, 2, 1));
+            setBorder(new EmptyBorder(1, 2, 1, 2));
 
             autoBtn = createToggleButton("Auto", () -> {
                 ThemeManager.setMode("auto");
@@ -401,6 +404,11 @@ public final class UiFactory {
             refreshStyles();
         }
 
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
+
         private JButton createToggleButton(String label, Runnable action) {
             JButton btn = new JButton(label) {
                 @Override
@@ -411,7 +419,7 @@ public final class UiFactory {
                                 RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                         g2.setColor(ThemeManager.card());
                         g2.fillRoundRect(
-                                1, 1, Math.max(4, getWidth() - 3), Math.max(4, getHeight() - 3), 14, 14);
+                                1, 1, Math.max(4, getWidth() - 3), Math.max(4, getHeight() - 3), 12, 12);
                         g2.dispose();
                     }
                     super.paintComponent(g);
@@ -422,7 +430,7 @@ public final class UiFactory {
             btn.setBorderPainted(false);
             btn.setContentAreaFilled(false);
             btn.setOpaque(false);
-            btn.setBorder(new EmptyBorder(4, 9, 4, 9));
+            btn.setBorder(new EmptyBorder(3, 8, 3, 8));
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btn.addActionListener(e -> action.run());
             return btn;

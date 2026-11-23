@@ -108,7 +108,8 @@ public class DepositPanel extends JPanel {
 
     private void initComponents() {
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.BOTH;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.NORTH;
         gbc.weighty = 1.0;
 
         gbc.gridx = 0;
@@ -124,8 +125,8 @@ public class DepositPanel extends JPanel {
 
     private JPanel buildFormCard() {
         RoundedPanel card = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
-        card.setLayout(new BorderLayout(0, 14));
-        card.setBorder(new EmptyBorder(20, 22, 20, 22));
+        card.setLayout(new BorderLayout(0, 10));
+        card.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         JPanel head = new JPanel();
         head.setOpaque(false);
@@ -193,8 +194,8 @@ public class DepositPanel extends JPanel {
 
         JPanel wasteGrid = new JPanel(new GridLayout(1, 3, 12, 0));
         wasteGrid.setOpaque(false);
-        wasteGrid.setPreferredSize(new Dimension(440, 120));
-        wasteGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 128));
+        wasteGrid.setPreferredSize(new Dimension(440, 96));
+        wasteGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
 
         for (Sampah s : wasteTypes) {
             wasteGrid.add(buildWasteCard(s));
@@ -206,8 +207,8 @@ public class DepositPanel extends JPanel {
         primaryLabels.add(weightLbl);
 
         weightField = new JTextField("5");
-        weightField.setPreferredSize(new Dimension(200, 40));
-        weightField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        weightField.setPreferredSize(new Dimension(200, 34));
+        weightField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         weightField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -230,28 +231,28 @@ public class DepositPanel extends JPanel {
         noteLbl.setBorder(new EmptyBorder(2, 0, 2, 0));
         primaryLabels.add(noteLbl);
 
-        notesArea = new JTextArea(3, 20);
+        notesArea = new JTextArea(2, 20);
         noteScroll = new JScrollPane(notesArea);
         UiFactory.styleTextAreaInScroll(notesArea, noteScroll);
-        noteScroll.setPreferredSize(new Dimension(200, 88));
-        noteScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        noteScroll.setPreferredSize(new Dimension(200, 58));
+        noteScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
 
         body.add(alignLeft(pickLbl));
-        body.add(Box.createVerticalStrut(6));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(memberCombo));
-        body.add(Box.createVerticalStrut(10));
-        body.add(alignLeft(miniCard));
-        body.add(Box.createVerticalStrut(16));
-        body.add(alignLeft(typeLbl));
         body.add(Box.createVerticalStrut(8));
+        body.add(alignLeft(miniCard));
+        body.add(Box.createVerticalStrut(10));
+        body.add(alignLeft(typeLbl));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(wasteGrid));
-        body.add(Box.createVerticalStrut(16));
+        body.add(Box.createVerticalStrut(10));
         body.add(alignLeft(weightLbl));
-        body.add(Box.createVerticalStrut(6));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(weightField));
-        body.add(Box.createVerticalStrut(14));
+        body.add(Box.createVerticalStrut(10));
         body.add(alignLeft(noteLbl));
-        body.add(Box.createVerticalStrut(6));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(noteScroll));
 
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 10, 0));
@@ -276,7 +277,7 @@ public class DepositPanel extends JPanel {
     private RoundedPanel buildWasteCard(Sampah sampah) {
         RoundedPanel p = new RoundedPanel(12, ThemeManager::card, ThemeManager::line);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(14, 14, 14, 14));
+        p.setBorder(new EmptyBorder(10, 12, 10, 12));
         p.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         String displayTitle = sampah.getNamaKategori().substring(0, 1)
@@ -320,8 +321,8 @@ public class DepositPanel extends JPanel {
         // Green gradient banner
         RoundedPanel banner = new RoundedPanel(14, new Color(0x4C9B3A), new Color(0x74C45D));
         banner.setLayout(new BorderLayout());
-        banner.setBorder(new EmptyBorder(18, 20, 18, 20));
-        banner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 124));
+        banner.setBorder(new EmptyBorder(14, 18, 14, 18));
+        banner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 106));
 
         JPanel bText = new JPanel();
         bText.setOpaque(false);

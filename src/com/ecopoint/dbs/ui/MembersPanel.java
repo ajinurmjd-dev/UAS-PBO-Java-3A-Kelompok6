@@ -112,7 +112,7 @@ public class MembersPanel extends JPanel {
         this.currentAdmin = currentAdmin;
         this.customerDAO = customerDAO;
         setOpaque(false);
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 8));
         initComponents();
         if (mainFrame == null) {
             refreshData();
@@ -128,8 +128,8 @@ public class MembersPanel extends JPanel {
         // 1. Welcome Strip
         welcomeStrip = new RoundedPanel(14, new Color(0xDC2626), new Color(0x9A3412));
         welcomeStrip.setLayout(new BorderLayout(16, 0));
-        welcomeStrip.setBorder(new EmptyBorder(16, 22, 16, 22));
-        welcomeStrip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        welcomeStrip.setBorder(new EmptyBorder(10, 18, 10, 18));
+        welcomeStrip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
 
         JPanel welcomeText = new JPanel();
         welcomeText.setOpaque(false);
@@ -172,7 +172,7 @@ public class MembersPanel extends JPanel {
         // 2. KPI Strip
         JPanel kpiGrid = new JPanel(new GridLayout(1, 3, 14, 0));
         kpiGrid.setOpaque(false);
-        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+        kpiGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 82));
 
         totalMemberVal = new JLabel("0");
         activeMemberVal = new JLabel("0");
@@ -191,7 +191,7 @@ public class MembersPanel extends JPanel {
                 "PT", ThemeManager::goldSoft, ThemeManager::gold, ThemeManager::gold));
 
         topStack.add(welcomeStrip);
-        topStack.add(Box.createVerticalStrut(12));
+        topStack.add(Box.createVerticalStrut(8));
         topStack.add(kpiGrid);
         add(topStack, BorderLayout.NORTH);
 
@@ -240,11 +240,11 @@ public class MembersPanel extends JPanel {
                 g2.dispose();
             }
         };
-        card.setLayout(new BorderLayout(14, 0));
-        card.setBorder(new EmptyBorder(14, 18, 14, 16));
+        card.setLayout(new BorderLayout(12, 0));
+        card.setBorder(new EmptyBorder(8, 14, 8, 12));
 
         RoundedPanel iconBox = new RoundedPanel(10, iconBg, tintedBorder);
-        iconBox.setPreferredSize(new Dimension(42, 42));
+        iconBox.setPreferredSize(new Dimension(36, 36));
         iconBox.setLayout(new BorderLayout());
         JLabel iconLbl = new JLabel(iconCode, SwingConstants.CENTER);
         iconLbl.setFont(ThemeManager.font(Font.BOLD, 13));
@@ -260,7 +260,7 @@ public class MembersPanel extends JPanel {
         titleLbl.setFont(ThemeManager.font(Font.PLAIN, 11));
         mutedLabels.add(titleLbl);
 
-        valueLbl.setFont(ThemeManager.font(Font.BOLD, 22));
+        valueLbl.setFont(ThemeManager.font(Font.BOLD, 19));
         cardTitles.add(valueLbl);
 
         subLbl.setFont(ThemeManager.font(Font.PLAIN, 11));
@@ -283,8 +283,8 @@ public class MembersPanel extends JPanel {
 
     private JPanel buildFormCard() {
         RoundedPanel card = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
-        card.setLayout(new BorderLayout(0, 12));
-        card.setBorder(new EmptyBorder(18, 18, 18, 18));
+        card.setLayout(new BorderLayout(0, 6));
+        card.setBorder(new EmptyBorder(12, 14, 12, 14));
 
         JPanel header = new JPanel();
         header.setOpaque(false);
@@ -306,10 +306,10 @@ public class MembersPanel extends JPanel {
         // Selected member summary
         RoundedPanel selectedBox = new RoundedPanel(10, ThemeManager::subtleBg, ThemeManager::line);
         selectedBox.setLayout(new BorderLayout(10, 0));
-        selectedBox.setBorder(new EmptyBorder(10, 12, 10, 12));
-        selectedBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
+        selectedBox.setBorder(new EmptyBorder(6, 10, 6, 10));
+        selectedBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
 
-        formAvatar = new AvatarBadge("-", 38, new Color(0xDF5057), new Color(0xEE756E));
+        formAvatar = new AvatarBadge("-", 34, new Color(0xDF5057), new Color(0xEE756E));
         JPanel selText = new JPanel();
         selText.setOpaque(false);
         selText.setLayout(new BoxLayout(selText, BoxLayout.Y_AXIS));
@@ -340,31 +340,31 @@ public class MembersPanel extends JPanel {
 
         JPanel rowTwoCol = new JPanel(new GridLayout(1, 2, 10, 0));
         rowTwoCol.setOpaque(false);
-        rowTwoCol.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        rowTwoCol.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         rowTwoCol.add(labeledField("Terakhir Setor", lastDepositField));
         rowTwoCol.add(labeledField("Saldo Poin (pts)", pointsField));
 
         autoStatusBox = new RoundedPanel(10, ThemeManager::subtleBg, ThemeManager::line);
         autoStatusBox.setLayout(new BorderLayout());
-        autoStatusBox.setBorder(new EmptyBorder(10, 12, 10, 12));
-        autoStatusBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+        autoStatusBox.setBorder(new EmptyBorder(6, 10, 6, 10));
+        autoStatusBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
         autoInfoArea = UiFactory.createWrappingText(
                 "Status dihitung otomatis dari transaksi terakhir. Lebih dari 90 hari tidak setor akan berstatus NONAKTIF.",
-                ThemeManager.font(Font.PLAIN, 11));
+                ThemeManager.font(Font.PLAIN, 10));
         autoStatusBox.add(autoInfoArea, BorderLayout.CENTER);
 
         body.add(selectedBox);
-        body.add(Box.createVerticalStrut(10));
+        body.add(Box.createVerticalStrut(4));
         body.add(labeledField("Kode Member (Terkunci)", codeField));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(4));
         body.add(labeledField("Nama Lengkap", nameField));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(4));
         body.add(labeledField("No. Handphone", phoneField));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(4));
         body.add(labeledComponent("Status Keanggotaan", statusCombo));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(4));
         body.add(rowTwoCol);
-        body.add(Box.createVerticalStrut(10));
+        body.add(Box.createVerticalStrut(4));
         body.add(autoStatusBox);
 
         JPanel actions = new JPanel(new GridLayout(1, 2, 10, 0));
@@ -387,14 +387,14 @@ public class MembersPanel extends JPanel {
     }
 
     private JPanel labeledField(String label, JTextField field) {
-        field.setPreferredSize(new Dimension(120, 34));
+        field.setPreferredSize(new Dimension(120, 28));
         return labeledComponent(label, field);
     }
 
     private JPanel labeledComponent(String label, Component comp) {
-        JPanel p = new JPanel(new BorderLayout(0, 5));
+        JPanel p = new JPanel(new BorderLayout(0, 3));
         p.setOpaque(false);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         JLabel lbl = new JLabel(label);
         lbl.setFont(ThemeManager.font(Font.BOLD, 11));
         cardTitles.add(lbl);
@@ -405,8 +405,8 @@ public class MembersPanel extends JPanel {
 
     private JPanel buildTableCard() {
         RoundedPanel card = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
-        card.setLayout(new BorderLayout(0, 12));
-        card.setBorder(new EmptyBorder(18, 18, 18, 18));
+        card.setLayout(new BorderLayout(0, 6));
+        card.setBorder(new EmptyBorder(12, 14, 12, 14));
 
         // Header
         JPanel header = new JPanel(new BorderLayout());

@@ -21,12 +21,10 @@ import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -34,8 +32,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -63,7 +59,6 @@ public class MainFrame extends JFrame {
     private JPanel mainArea;
     private JPanel topbarPanel;
     private JPanel contentWrapper;
-    private JScrollPane contentScroll;
     private CardLayout cardLayout;
     private JPanel cardHost;
 
@@ -131,17 +126,13 @@ public class MainFrame extends JFrame {
         cardHost.add(historyPanel, PAGE_HISTORY);
         cardHost.add(aboutPanel, PAGE_ABOUT);
 
-        contentWrapper = new ScrollableContentPanel();
-        contentWrapper.setBorder(new EmptyBorder(18, 24, 24, 24));
+        contentWrapper = new JPanel(new BorderLayout());
+        contentWrapper.setOpaque(true);
+        contentWrapper.setBorder(new EmptyBorder(14, 22, 16, 22));
         contentWrapper.add(cardHost, BorderLayout.CENTER);
 
-        contentScroll = new JScrollPane(contentWrapper);
-        contentScroll.setBorder(BorderFactory.createEmptyBorder());
-        contentScroll.getVerticalScrollBar().setUnitIncrement(16);
-        contentScroll.getHorizontalScrollBar().setUnitIncrement(16);
-
         mainArea.add(topbarPanel, BorderLayout.NORTH);
-        mainArea.add(contentScroll, BorderLayout.CENTER);
+        mainArea.add(contentWrapper, BorderLayout.CENTER);
 
         shell.add(sidebarPanel, BorderLayout.WEST);
         shell.add(mainArea, BorderLayout.CENTER);
@@ -290,9 +281,9 @@ public class MainFrame extends JFrame {
                 g.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
             }
         };
-        bar.setMinimumSize(new Dimension(0, 88));
-        bar.setPreferredSize(new Dimension(0, 94));
-        bar.setBorder(new EmptyBorder(10, 24, 10, 24));
+        bar.setMinimumSize(new Dimension(0, 72));
+        bar.setPreferredSize(new Dimension(0, 76));
+        bar.setBorder(new EmptyBorder(8, 22, 8, 22));
 
         JPanel left = new JPanel();
         left.setOpaque(false);
@@ -322,9 +313,11 @@ public class MainFrame extends JFrame {
         updateDbBadge(DatabaseConfig.testConnection());
         dbBadge.setAlignmentX(RIGHT_ALIGNMENT);
 
+        rightStack.add(Box.createVerticalGlue());
         rightStack.add(themeToggle);
-        rightStack.add(Box.createVerticalStrut(6));
+        rightStack.add(Box.createVerticalStrut(4));
         rightStack.add(dbBadge);
+        rightStack.add(Box.createVerticalGlue());
 
         bar.add(left, BorderLayout.WEST);
         bar.add(rightStack, BorderLayout.EAST);
@@ -367,13 +360,13 @@ public class MainFrame extends JFrame {
             default -> {
             }
         }
-        SwingUtilities.invokeLater(() -> contentScroll.getVerticalScrollBar().setValue(0));
     }
 
     public void updateDbBadge(boolean connected) {
         if (dbBadge == null) {
             return;
         }
+        dbBadge.setMaximumSize(null);
         if (connected) {
             dbBadge.setText("● PostgreSQL: Connected (" + DatabaseConfig.getDatabaseName() + ")");
             dbBadge.setSuppliers(
@@ -388,6 +381,8 @@ public class MainFrame extends JFrame {
             dbBadge.setToolTipText(
                     "Gagal terhubung ke PostgreSQL (" + DatabaseConfig.getConnectionSummary() + ")");
         }
+        dbBadge.setMaximumSize(dbBadge.getPreferredSize());
+        dbBadge.revalidate();
         dbBadge.repaint();
     }
 
@@ -455,7 +450,6 @@ public class MainFrame extends JFrame {
         mainArea.setBackground(ThemeManager.bg());
         topbarPanel.setBackground(ThemeManager.bg());
         contentWrapper.setBackground(ThemeManager.bg());
-        UiFactory.styleScrollPane(contentScroll, ThemeManager.bg(), false);
 
         sidebarBrandTitle.setForeground(ThemeManager.text());
         sidebarBrandSub.setForeground(ThemeManager.muted());
@@ -539,37 +533,6 @@ public class MainFrame extends JFrame {
             }
             g2.dispose();
             super.paintComponent(g);
-        }
-    }
-
-    private static class ScrollableContentPanel extends JPanel implements Scrollable {
-        ScrollableContentPanel() {
-            super(new BorderLayout());
-        }
-
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
-            return getPreferredSize();
-        }
-
-        @Override
-        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return 16;
-        }
-
-        @Override
-        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return 64;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return getParent() != null && getParent().getWidth() >= 900;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return false;
         }
     }
 }

@@ -98,7 +98,8 @@ public class WithdrawPanel extends JPanel {
 
     private void initComponents() {
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.BOTH;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.NORTH;
         gbc.weighty = 1.0;
 
         gbc.gridx = 0;
@@ -114,8 +115,8 @@ public class WithdrawPanel extends JPanel {
 
     private JPanel buildFormCard() {
         RoundedPanel card = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
-        card.setLayout(new BorderLayout(0, 14));
-        card.setBorder(new EmptyBorder(20, 22, 20, 22));
+        card.setLayout(new BorderLayout(0, 10));
+        card.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         JPanel head = new JPanel();
         head.setOpaque(false);
@@ -183,8 +184,8 @@ public class WithdrawPanel extends JPanel {
 
         JPanel methodGrid = new JPanel(new GridLayout(1, 2, 12, 0));
         methodGrid.setOpaque(false);
-        methodGrid.setPreferredSize(new Dimension(0, 82));
-        methodGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        methodGrid.setPreferredSize(new Dimension(0, 66));
+        methodGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
 
         tunaiCard = buildMethodCard("Tarik Tunai", "Ambil langsung di lokasi", "TUNAI");
         ewalletCard = buildMethodCard("E-Wallet", "DANA, OVO, GoPay", "E-WALLET");
@@ -194,15 +195,15 @@ public class WithdrawPanel extends JPanel {
         ewalletFieldGroup = new JPanel();
         ewalletFieldGroup.setOpaque(false);
         ewalletFieldGroup.setLayout(new BoxLayout(ewalletFieldGroup, BoxLayout.Y_AXIS));
-        ewalletFieldGroup.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+        ewalletFieldGroup.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
         JLabel ewLbl = new JLabel("Nomor E-Wallet");
         ewLbl.setFont(ThemeManager.font(Font.BOLD, 12));
         primaryLabels.add(ewLbl);
         ewalletNumberField = new JTextField();
-        ewalletNumberField.setPreferredSize(new Dimension(200, 38));
-        ewalletNumberField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        ewalletNumberField.setPreferredSize(new Dimension(200, 34));
+        ewalletNumberField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         ewalletFieldGroup.add(alignLeft(ewLbl));
-        ewalletFieldGroup.add(Box.createVerticalStrut(6));
+        ewalletFieldGroup.add(Box.createVerticalStrut(5));
         ewalletFieldGroup.add(alignLeft(ewalletNumberField));
 
         JLabel ptsLbl = new JLabel("Jumlah Poin (pts)");
@@ -211,8 +212,8 @@ public class WithdrawPanel extends JPanel {
         primaryLabels.add(ptsLbl);
 
         pointsField = new JTextField("1000");
-        pointsField.setPreferredSize(new Dimension(200, 42));
-        pointsField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        pointsField.setPreferredSize(new Dimension(200, 36));
+        pointsField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         pointsField.setFont(ThemeManager.font(Font.BOLD, 15));
         pointsField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -233,8 +234,8 @@ public class WithdrawPanel extends JPanel {
 
         JPanel quickRow = new JPanel(new GridLayout(1, 4, 8, 0));
         quickRow.setOpaque(false);
-        quickRow.setPreferredSize(new Dimension(0, 38));
-        quickRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        quickRow.setPreferredSize(new Dimension(0, 34));
+        quickRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         int[] presets = {1000, 1500, 2000};
         for (int p : presets) {
             OutlineButton btn = new OutlineButton(
@@ -264,23 +265,23 @@ public class WithdrawPanel extends JPanel {
         mutedLabels.add(minNote);
 
         body.add(alignLeft(pickLbl));
-        body.add(Box.createVerticalStrut(6));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(memberCombo));
-        body.add(Box.createVerticalStrut(10));
+        body.add(Box.createVerticalStrut(8));
         body.add(alignLeft(miniCard));
-        body.add(Box.createVerticalStrut(16));
+        body.add(Box.createVerticalStrut(10));
         body.add(alignLeft(methodLbl));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(methodGrid));
-        body.add(Box.createVerticalStrut(12));
+        body.add(Box.createVerticalStrut(10));
         body.add(alignLeft(ewalletFieldGroup));
-        body.add(Box.createVerticalStrut(12));
+        body.add(Box.createVerticalStrut(10));
         body.add(alignLeft(ptsLbl));
-        body.add(Box.createVerticalStrut(6));
+        body.add(Box.createVerticalStrut(5));
         body.add(alignLeft(pointsField));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(6));
         body.add(alignLeft(quickRow));
-        body.add(Box.createVerticalStrut(8));
+        body.add(Box.createVerticalStrut(6));
         body.add(alignLeft(minNote));
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));

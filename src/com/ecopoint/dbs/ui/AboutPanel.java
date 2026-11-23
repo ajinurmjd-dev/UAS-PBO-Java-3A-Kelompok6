@@ -10,10 +10,14 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
@@ -41,9 +45,9 @@ public class AboutPanel extends JPanel {
         JPanel hero = new JPanel();
         hero.setOpaque(false);
         hero.setLayout(new BoxLayout(hero, BoxLayout.Y_AXIS));
-        hero.setBorder(new EmptyBorder(10, 0, 18, 0));
+        hero.setBorder(new EmptyBorder(4, 0, 10, 0));
 
-        JLabel logo = new JLabel(ThemeManager.loadLogo(92));
+        JLabel logo = new JLabel(ThemeManager.loadLogo(72));
         logo.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel eye = new JLabel("BANK SAMPAH DIGITAL");
@@ -52,7 +56,7 @@ public class AboutPanel extends JPanel {
         eyebrowLabels.add(eye);
 
         JLabel title = new JLabel("EcoPoint");
-        title.setFont(ThemeManager.font(Font.BOLD, 28));
+        title.setFont(ThemeManager.font(Font.BOLD, 24));
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         primaryLabels.add(title);
 
@@ -60,7 +64,7 @@ public class AboutPanel extends JPanel {
                 "<html><center>Platform pengelolaan bank sampah yang transparan, efisien, dan berkelanjutan<br>"
                         + "untuk menciptakan lingkungan yang lebih baik.</center></html>",
                 SwingConstants.CENTER);
-        desc.setFont(ThemeManager.font(Font.PLAIN, 13));
+        desc.setFont(ThemeManager.font(Font.PLAIN, 12));
         desc.setAlignmentX(Component.CENTER_ALIGNMENT);
         mutedLabels.add(desc);
 
@@ -72,23 +76,30 @@ public class AboutPanel extends JPanel {
         verBadge.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         hero.add(logo);
-        hero.add(Box.createVerticalStrut(10));
-        hero.add(eye);
-        hero.add(Box.createVerticalStrut(4));
-        hero.add(title);
         hero.add(Box.createVerticalStrut(6));
+        hero.add(eye);
+        hero.add(Box.createVerticalStrut(2));
+        hero.add(title);
+        hero.add(Box.createVerticalStrut(4));
         hero.add(desc);
-        hero.add(Box.createVerticalStrut(12));
+        hero.add(Box.createVerticalStrut(8));
         hero.add(verBadge);
 
         // 2. Institution Card
         RoundedPanel instCard = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
         instCard.setLayout(new BorderLayout(16, 0));
-        instCard.setBorder(new EmptyBorder(18, 22, 18, 22));
-        instCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 112));
+        instCard.setBorder(new EmptyBorder(12, 18, 12, 18));
+        instCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
 
-        AvatarBadge uBadge = new AvatarBadge(
-                "U", 48, new Color(0x881337), new Color(0xBE123C));
+        ImageIcon fakultasLogo = new ImageIcon("assets/logo-fasilkom.png");
+        BufferedImage scaledFakultasLogo = new BufferedImage(52, 52, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = scaledFakultasLogo.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        graphics.drawImage(fakultasLogo.getImage(), 0, 0, 52, 52, null);
+        graphics.dispose();
+        JLabel uBadge = new JLabel(new ImageIcon(scaledFakultasLogo));
 
         JPanel instText = new JPanel();
         instText.setOpaque(false);
@@ -119,8 +130,8 @@ public class AboutPanel extends JPanel {
         // 3. Contributors Header
         JPanel secHead = new JPanel(new BorderLayout());
         secHead.setOpaque(false);
-        secHead.setBorder(new EmptyBorder(20, 0, 12, 0));
-        secHead.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
+        secHead.setBorder(new EmptyBorder(12, 0, 8, 0));
+        secHead.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
 
         JPanel shLeft = new JPanel();
         shLeft.setOpaque(false);
@@ -144,7 +155,7 @@ public class AboutPanel extends JPanel {
         // 4. Three Contributor Cards
         JPanel grid = new JPanel(new GridLayout(1, 3, 14, 0));
         grid.setOpaque(false);
-        grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 210));
+        grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 182));
 
         grid.add(buildContributorCard(
                 "MA", "Muhammad Aji Nur Majid", "2510631250037", "Lead Developer",
@@ -159,8 +170,8 @@ public class AboutPanel extends JPanel {
         // 5. Footer
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        footer.setBorder(new EmptyBorder(20, 4, 8, 4));
-        footer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        footer.setBorder(new EmptyBorder(10, 4, 4, 4));
+        footer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         JLabel fLeft = new JLabel("EcoPoint - Data Bank Sampah · Fakultas Ilmu Komputer UNSIKA");
         fLeft.setFont(ThemeManager.font(Font.PLAIN, 11));
         mutedLabels.add(fLeft);
@@ -189,7 +200,7 @@ public class AboutPanel extends JPanel {
             java.util.function.Supplier<Color> badgeFg) {
         RoundedPanel card = new RoundedPanel(14, ThemeManager::card, ThemeManager::line);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(new EmptyBorder(18, 18, 18, 18));
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
 
         JPanel topRow = new JPanel(new BorderLayout());
         topRow.setOpaque(false);
