@@ -49,6 +49,7 @@ public class HistoryPanel extends JPanel {
     private final MainFrame mainFrame;
     private final TransaksiDAO transaksiDAO;
     private String activeSubTab = "TRANSACTIONS";
+    private String loadedSchemaTab;
     private Timer searchDebounceTimer;
 
     private OutlineButton trxTabBtn;
@@ -149,7 +150,8 @@ public class HistoryPanel extends JPanel {
         JPanel tools = new JPanel(new BorderLayout(10, 0));
         tools.setOpaque(false);
         tools.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        searchField = new JTextField();
+        searchField = new UiFactory.SearchTextField(
+                "Cari riwayat transaksi, kode member, atau aktivitas...");
         searchField.setPreferredSize(new Dimension(300, 36));
         searchField.setToolTipText("Cari transaksi, kode member, atau aktivitas...");
         searchDebounceTimer = new Timer(220, e -> populateTable());
@@ -192,12 +194,27 @@ public class HistoryPanel extends JPanel {
                 return false;
             }
         };
-        table = new JTable(tableModel);
+        table = new JTable(tableModel) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return getParent() != null && getPreferredSize().width < getParent().getWidth();
+            }
+
+            @Override
+            protected javax.swing.table.JTableHeader createDefaultTableHeader() {
+                return new javax.swing.table.JTableHeader(columnModel) {
+                    @Override
+                    public Dimension getPreferredSize() {
+                        Dimension d = super.getPreferredSize();
+                        return new Dimension(d.width, 34);
+                    }
+                };
+            }
+        };
         table.setRowHeight(42);
         table.setShowHorizontalLines(true);
         table.setShowVerticalLines(false);
         table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 34));
         table.setDefaultRenderer(Object.class, new HistoryRenderer());
 
         scrollPane = new JScrollPane(table);
@@ -256,17 +273,37 @@ public class HistoryPanel extends JPanel {
                         ? "Semua Tipe"
                         : String.valueOf(typeFilterCombo.getSelectedItem());
                 List<Transaksi> rows = transaksiDAO.findAll(filter, kw);
-                tableModel.setDataVector(
-                        buildTransactionRows(rows),
-                        new String[] {"ID TRANSAKSI", "WAKTU", "MEMBER", "TIPE", "DETAIL", "PERUBAHAN", "ADMIN"});
-                configureTransactionColumns();
+                Object[][] data = buildTransactionRows(rows);
+                if (!"TRANSACTIONS".equals(loadedSchemaTab)) {
+                    tableModel.setDataVector(
+                            data,
+                            new String[] {
+                                "ID TRANSAKSI", "WAKTU", "MEMBER", "TIPE", "DETAIL", "PERUBAHAN", "ADMIN"
+                            });
+                    configureTransactionColumns();
+                    loadedSchemaTab = "TRANSACTIONS";
+                } else {
+                    tableModel.setRowCount(0);
+                    for (Object[] row : data) {
+                        tableModel.addRow(row);
+                    }
+                }
                 footerCountLabel.setText("Menampilkan " + rows.size() + " riwayat transaksi");
             } else {
                 List<AuditLog> logs = transaksiDAO.findAllLogs(kw);
-                tableModel.setDataVector(
-                        buildAuditRows(logs),
-                        new String[] {"ID LOG", "WAKTU", "ADMIN", "AKTIVITAS", "TARGET", "DETAIL"});
-                configureAuditColumns();
+                Object[][] data = buildAuditRows(logs);
+                if (!"AUDIT".equals(loadedSchemaTab)) {
+                    tableModel.setDataVector(
+                            data,
+                            new String[] {"ID LOG", "WAKTU", "ADMIN", "AKTIVITAS", "TARGET", "DETAIL"});
+                    configureAuditColumns();
+                    loadedSchemaTab = "AUDIT";
+                } else {
+                    tableModel.setRowCount(0);
+                    for (Object[] row : data) {
+                        tableModel.addRow(row);
+                    }
+                }
                 footerCountLabel.setText("Menampilkan " + logs.size() + " log aktivitas admin");
             }
             if (mainFrame != null) {
@@ -293,25 +330,24 @@ public class HistoryPanel extends JPanel {
     private void configureTransactionColumns() {
         TableColumnModel cm = table.getColumnModel();
         if (cm.getColumnCount() == 7) {
-            cm.getColumn(0).setPreferredWidth(92);
-            cm.getColumn(1).setPreferredWidth(130);
-            cm.getColumn(2).setPreferredWidth(175);
-            cm.getColumn(3).setPreferredWidth(110);
-            cm.getColumn(4).setPreferredWidth(155);
-            cm.getColumn(5).setPreferredWidth(96);
-            cm.getColumn(6).setPreferredWidth(115);
+            int[] minWidths = {88, 122, 155, 104, 145, 90, 108};
+            int[] prefWidths = {92, 130, 175, 112, 160, 98, 118};
+            for (int i = 0; i < 7; i++) {
+                cm.getColumn(i).setMinWidth(minWidths[i]);
+                cm.getColumn(i).setPreferredWidth(prefWidths[i]);
+            }
         }
     }
 
     private void configureAuditColumns() {
         TableColumnModel cm = table.getColumnModel();
         if (cm.getColumnCount() == 6) {
-            cm.getColumn(0).setPreferredWidth(84);
-            cm.getColumn(1).setPreferredWidth(130);
-            cm.getColumn(2).setPreferredWidth(120);
-            cm.getColumn(3).setPreferredWidth(125);
-            cm.getColumn(4).setPreferredWidth(92);
-            cm.getColumn(5).setPreferredWidth(290);
+            int[] minWidths = {80, 122, 110, 118, 88, 240};
+            int[] prefWidths = {86, 132, 124, 128, 94, 290};
+            for (int i = 0; i < 6; i++) {
+                cm.getColumn(i).setMinWidth(minWidths[i]);
+                cm.getColumn(i).setPreferredWidth(prefWidths[i]);
+            }
         }
     }
 

@@ -13,10 +13,13 @@ import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -440,6 +443,56 @@ public final class UiFactory {
         }
     }
 
+    /**
+     * JTextField dengan ikon pencarian vektor dan teks placeholder yang mengikuti tema Light/Dark.
+     */
+    public static class SearchTextField extends JTextField {
+        private final String placeholder;
+
+        public SearchTextField(String placeholder) {
+            this.placeholder = placeholder != null ? placeholder : "";
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(
+                    RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(ThemeManager.muted());
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+            int h = getHeight();
+            int cy = h / 2;
+            int cx = 16;
+            int r = 4;
+            g2.drawOval(cx - r, cy - r - 1, r * 2, r * 2);
+            g2.drawLine(cx + 3, cy + 2, cx + 6, cy + 5);
+
+            if (getText().isEmpty()) {
+                Insets ins = getInsets();
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                int drawX = ins.left + 2;
+                int availW = Math.max(0, getWidth() - drawX - ins.right);
+                if (availW > fm.stringWidth("...")) {
+                    Shape oldClip = g2.getClip();
+                    g2.clipRect(
+                            drawX,
+                            ins.top,
+                            availW,
+                            Math.max(0, h - ins.top - ins.bottom));
+                    String fitted = truncateText(placeholder, fm, availW);
+                    int y = (h - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(fitted, drawX, y);
+                    g2.setClip(oldClip);
+                }
+            }
+            g2.dispose();
+        }
+    }
+
     public static void styleTextField(JTextField field, boolean readOnly) {
         field.setOpaque(true);
         field.setEditable(!readOnly);
@@ -448,9 +501,10 @@ public final class UiFactory {
         field.setDisabledTextColor(ThemeManager.muted());
         field.setBackground(readOnly ? ThemeManager.subtleBg() : ThemeManager.inputBg());
         field.setCaretColor(ThemeManager.text());
+        int leftPad = (field instanceof SearchTextField) ? 32 : 10;
         field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeManager.line(), 1, true),
-                new EmptyBorder(7, 10, 7, 10)));
+                BorderFactory.createLineBorder(ThemeManager.line(), 1, false),
+                new EmptyBorder(7, leftPad, 7, 10)));
     }
 
     public static void stylePasswordField(JPasswordField field) {
@@ -515,103 +569,124 @@ public final class UiFactory {
         combo.setForeground(combo.isEnabled() ? ThemeManager.text() : ThemeManager.muted());
         combo.setBackground(combo.isEnabled() ? ThemeManager.inputBg() : ThemeManager.subtleBg());
         combo.setOpaque(true);
-        combo.setBorder(BorderFactory.createLineBorder(ThemeManager.line(), 1, true));
+        combo.setBorder(BorderFactory.createLineBorder(ThemeManager.line(), 1, false));
+        combo.setCursor(Cursor.getPredefinedCursor(
+                combo.isEnabled() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 
-        combo.setUI(new BasicComboBoxUI() {
-            @Override
-            protected JButton createArrowButton() {
-                JButton arrow = new JButton("▾") {
-                    @Override
-                    protected void paintComponent(Graphics g) {
-                        Graphics2D g2 = (Graphics2D) g.create();
-                        g2.setRenderingHint(
-                                RenderingHints.KEY_TEXT_ANTIALIASING,
-                                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                        g2.setColor(combo.isEnabled() ? ThemeManager.inputBg() : ThemeManager.subtleBg());
-                        g2.fillRect(0, 0, getWidth(), getHeight());
-                        g2.setColor(ThemeManager.muted());
-                        g2.setFont(ThemeManager.font(Font.BOLD, 12));
-                        FontMetrics fm = g2.getFontMetrics();
-                        int x = (getWidth() - fm.stringWidth(getText())) / 2;
-                        int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                        g2.drawString(getText(), x, y);
-                        g2.dispose();
-                    }
-                };
-                arrow.setUI(new BasicButtonUI());
-                arrow.setBorder(new EmptyBorder(0, 8, 0, 8));
-                arrow.setFocusPainted(false);
-                arrow.setContentAreaFilled(false);
-                arrow.setOpaque(false);
-                arrow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                return arrow;
-            }
-
-            @Override
-            protected ComboPopup createPopup() {
-                return new BasicComboPopup(comboBox) {
-                    @Override
-                    protected JScrollPane createScroller() {
-                        JScrollPane scroller = super.createScroller();
-                        styleScrollPane(scroller, ThemeManager.inputBg(), false);
-                        return scroller;
-                    }
-
-                    @Override
-                    public void show() {
-                        setBorder(BorderFactory.createLineBorder(ThemeManager.line(), 1));
-                        list.setBackground(ThemeManager.inputBg());
-                        list.setForeground(ThemeManager.text());
-                        if (scroller != null) {
-                            styleScrollPane(scroller, ThemeManager.inputBg(), false);
+        if (!Boolean.TRUE.equals(combo.getClientProperty("ecopoint.comboUiInstalled"))) {
+            combo.setUI(new BasicComboBoxUI() {
+                @Override
+                protected JButton createArrowButton() {
+                    JButton arrow = new JButton("") {
+                        @Override
+                        public Cursor getCursor() {
+                            return Cursor.getPredefinedCursor(
+                                    combo.isEnabled() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR);
                         }
-                        super.show();
-                    }
-                };
-            }
 
-            @Override
-            public void paintCurrentValueBackground(
-                    Graphics g, Rectangle bounds, boolean hasFocus) {
-                g.setColor(combo.isEnabled() ? ThemeManager.inputBg() : ThemeManager.subtleBg());
-                g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
-            }
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(
+                                    RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                            g2.setRenderingHint(
+                                    RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                            g2.setColor(
+                                    combo.isEnabled() ? ThemeManager.inputBg() : ThemeManager.subtleBg());
+                            g2.fillRect(0, 0, getWidth(), getHeight());
+                            g2.setColor(combo.isEnabled() ? ThemeManager.text() : ThemeManager.muted());
+                            g2.setStroke(new BasicStroke(
+                                    1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                            int cx = getWidth() / 2;
+                            int cy = getHeight() / 2;
+                            Path2D chevron = new Path2D.Double();
+                            chevron.moveTo(cx - 4.0, cy - 1.5);
+                            chevron.lineTo(cx, cy + 2.5);
+                            chevron.lineTo(cx + 4.0, cy - 1.5);
+                            g2.draw(chevron);
+                            g2.dispose();
+                        }
+                    };
+                    arrow.setUI(new BasicButtonUI());
+                    arrow.setPreferredSize(new Dimension(28, 28));
+                    arrow.setBorder(new EmptyBorder(0, 6, 0, 6));
+                    arrow.setFocusPainted(false);
+                    arrow.setContentAreaFilled(false);
+                    arrow.setOpaque(false);
+                    return arrow;
+                }
 
-            @Override
-            public void paintCurrentValue(Graphics g, Rectangle bounds, boolean hasFocus) {
-                Object val = combo.getSelectedItem();
-                String text = val == null ? "" : val.toString();
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(
-                        RenderingHints.KEY_TEXT_ANTIALIASING,
-                        RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                int padX = 10;
-                int maxW = Math.max(8, bounds.width - padX - 6);
-                g2.clipRect(bounds.x, bounds.y, Math.max(1, bounds.width - 2), bounds.height);
-                g2.setColor(combo.isEnabled() ? ThemeManager.text() : ThemeManager.muted());
-                g2.setFont(ThemeManager.font(Font.PLAIN, 12));
-                FontMetrics fm = g2.getFontMetrics();
-                String fitted = truncateText(text, fm, maxW);
-                int y = bounds.y + (bounds.height - fm.getHeight()) / 2 + fm.getAscent();
-                g2.drawString(fitted, bounds.x + padX, y);
-                g2.dispose();
-            }
-        });
+                @Override
+                protected ComboPopup createPopup() {
+                    return new BasicComboPopup(comboBox) {
+                        @Override
+                        protected JScrollPane createScroller() {
+                            JScrollPane scroller = super.createScroller();
+                            styleScrollPane(scroller, ThemeManager.inputBg(), false);
+                            return scroller;
+                        }
 
-        combo.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(
-                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                JLabel lbl = (JLabel) super.getListCellRendererComponent(
-                        list, value, index, isSelected, cellHasFocus);
-                lbl.setOpaque(true);
-                lbl.setFont(ThemeManager.font(Font.PLAIN, 12));
-                lbl.setBackground(isSelected ? ThemeManager.selectedRowBg() : ThemeManager.inputBg());
-                lbl.setForeground(ThemeManager.text());
-                lbl.setBorder(new EmptyBorder(6, 10, 6, 10));
-                return lbl;
-            }
-        });
+                        @Override
+                        public void show() {
+                            setBorder(BorderFactory.createLineBorder(ThemeManager.line(), 1));
+                            list.setBackground(ThemeManager.inputBg());
+                            list.setForeground(ThemeManager.text());
+                            if (scroller != null) {
+                                styleScrollPane(scroller, ThemeManager.inputBg(), false);
+                            }
+                            super.show();
+                        }
+                    };
+                }
+
+                @Override
+                public void paintCurrentValueBackground(
+                        Graphics g, Rectangle bounds, boolean hasFocus) {
+                    g.setColor(combo.isEnabled() ? ThemeManager.inputBg() : ThemeManager.subtleBg());
+                    g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+                }
+
+                @Override
+                public void paintCurrentValue(Graphics g, Rectangle bounds, boolean hasFocus) {
+                    Object val = combo.getSelectedItem();
+                    String text = val == null ? "" : val.toString();
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(
+                            RenderingHints.KEY_TEXT_ANTIALIASING,
+                            RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    int padX = 10;
+                    int maxW = Math.max(8, bounds.width - padX - 6);
+                    g2.clipRect(bounds.x, bounds.y, Math.max(1, bounds.width - 2), bounds.height);
+                    g2.setColor(combo.isEnabled() ? ThemeManager.text() : ThemeManager.muted());
+                    g2.setFont(ThemeManager.font(Font.PLAIN, 12));
+                    FontMetrics fm = g2.getFontMetrics();
+                    String fitted = truncateText(text, fm, maxW);
+                    int y = bounds.y + (bounds.height - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(fitted, bounds.x + padX, y);
+                    g2.dispose();
+                }
+            });
+
+            combo.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                        JList<?> list,
+                        Object value,
+                        int index,
+                        boolean isSelected,
+                        boolean cellHasFocus) {
+                    JLabel lbl = (JLabel) super.getListCellRendererComponent(
+                            list, value, index, isSelected, cellHasFocus);
+                    lbl.setOpaque(true);
+                    lbl.setFont(ThemeManager.font(Font.PLAIN, 12));
+                    lbl.setBackground(isSelected ? ThemeManager.selectedRowBg() : ThemeManager.inputBg());
+                    lbl.setForeground(ThemeManager.text());
+                    lbl.setBorder(new EmptyBorder(6, 10, 6, 10));
+                    return lbl;
+                }
+            });
+            combo.putClientProperty("ecopoint.comboUiInstalled", Boolean.TRUE);
+        }
         combo.repaint();
     }
 
@@ -676,7 +751,7 @@ public final class UiFactory {
                 }
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(ThemeManager.line());
+                g2.setColor(ThemeManager.muted());
                 g2.fillRoundRect(
                         thumbBounds.x + 1,
                         thumbBounds.y + 1,

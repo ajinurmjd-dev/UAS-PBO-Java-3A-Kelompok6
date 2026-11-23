@@ -15,10 +15,13 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -75,6 +78,7 @@ public class MembersPanel extends JPanel {
     private final List<JLabel> cardTitles = new ArrayList<>();
     private final List<JLabel> cardEyebrows = new ArrayList<>();
     private final List<JLabel> mutedLabels = new ArrayList<>();
+    private final List<Runnable> kpiThemeRefreshers = new ArrayList<>();
 
     // Left Form
     private AvatarBadge formAvatar;
@@ -122,7 +126,7 @@ public class MembersPanel extends JPanel {
         topStack.setLayout(new BoxLayout(topStack, BoxLayout.Y_AXIS));
 
         // 1. Welcome Strip
-        welcomeStrip = new RoundedPanel(14, new Color(0xDB5057), new Color(0xE7A92B));
+        welcomeStrip = new RoundedPanel(14, new Color(0xDC2626), new Color(0x9A3412));
         welcomeStrip.setLayout(new BorderLayout(16, 0));
         welcomeStrip.setBorder(new EmptyBorder(16, 22, 16, 22));
         welcomeStrip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
@@ -132,13 +136,13 @@ public class MembersPanel extends JPanel {
         welcomeText.setLayout(new BoxLayout(welcomeText, BoxLayout.Y_AXIS));
         JLabel ringkasanLbl = new JLabel("RINGKASAN HARI INI");
         ringkasanLbl.setFont(ThemeManager.font(Font.BOLD, 10));
-        ringkasanLbl.setForeground(new Color(255, 255, 255, 185));
+        ringkasanLbl.setForeground(Color.WHITE);
         greetingLabel = new JLabel(resolveGreeting());
         greetingLabel.setFont(ThemeManager.font(Font.BOLD, 21));
         greetingLabel.setForeground(Color.WHITE);
         JLabel welcomeSub = new JLabel("Operasional bank sampah berjalan normal.");
         welcomeSub.setFont(ThemeManager.font(Font.PLAIN, 12));
-        welcomeSub.setForeground(new Color(255, 255, 255, 210));
+        welcomeSub.setForeground(Color.WHITE);
         welcomeText.add(ringkasanLbl);
         welcomeText.add(Box.createVerticalStrut(4));
         welcomeText.add(greetingLabel);
@@ -147,7 +151,7 @@ public class MembersPanel extends JPanel {
 
         LocalDate today = LocalDate.now();
         RoundedPanel dateBox = new RoundedPanel(
-                10, () -> new Color(255, 255, 255, 34), () -> new Color(255, 255, 255, 70));
+                10, () -> new Color(15, 23, 42, 72), () -> new Color(255, 255, 255, 85));
         dateBox.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 6));
         dateBox.setBorder(new EmptyBorder(2, 6, 2, 6));
         JLabel dayLbl = new JLabel(String.format("%02d", today.getDayOfMonth()));
@@ -177,13 +181,14 @@ public class MembersPanel extends JPanel {
 
         kpiGrid.add(buildKpiCard(
                 "Total Member", totalMemberVal, new JLabel("Terdaftar di sistem"),
-                "MB", ThemeManager::roseSoft, ThemeManager::rose));
+                "MB", ThemeManager::roseSoft, ThemeManager::rose,
+                () -> ThemeManager.isDarkMode() ? ThemeManager.rose() : new Color(0xC81E3A)));
         kpiGrid.add(buildKpiCard(
                 "Member Aktif", activeMemberVal, activeMemberSub,
-                "AK", ThemeManager::greenSoft, ThemeManager::green));
+                "AK", ThemeManager::greenSoft, ThemeManager::green, ThemeManager::green));
         kpiGrid.add(buildKpiCard(
                 "Total Saldo Poin", totalPointsVal, new JLabel("1 poin = Rp 10"),
-                "PT", ThemeManager::goldSoft, ThemeManager::gold));
+                "PT", ThemeManager::goldSoft, ThemeManager::gold, ThemeManager::gold));
 
         topStack.add(welcomeStrip);
         topStack.add(Box.createVerticalStrut(12));
@@ -216,22 +221,35 @@ public class MembersPanel extends JPanel {
             JLabel subLbl,
             String iconCode,
             java.util.function.Supplier<Color> iconBg,
-            java.util.function.Supplier<Color> iconFg) {
-        RoundedPanel card = new RoundedPanel(12, ThemeManager::card, ThemeManager::line);
-        card.setLayout(new BorderLayout(14, 0));
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
-
-        RoundedPanel iconBox = new RoundedPanel(10, iconBg, null);
-        iconBox.setPreferredSize(new Dimension(42, 42));
-        iconBox.setLayout(new BorderLayout());
-        JLabel iconLbl = new JLabel(iconCode, SwingConstants.CENTER) {
+            java.util.function.Supplier<Color> accentFg,
+            java.util.function.Supplier<Color> badgeTextFg) {
+        java.util.function.Supplier<Color> tintedBorder = () -> {
+            Color c = accentFg.get();
+            return new Color(
+                    c.getRed(), c.getGreen(), c.getBlue(), ThemeManager.isDarkMode() ? 115 : 95);
+        };
+        RoundedPanel card = new RoundedPanel(12, ThemeManager::card, tintedBorder) {
             @Override
-            protected void paintComponent(java.awt.Graphics g) {
-                setForeground(iconFg.get());
+            protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(accentFg.get());
+                g2.fillRoundRect(4, 10, 4, Math.max(8, getHeight() - 20), 4, 4);
+                g2.dispose();
             }
         };
+        card.setLayout(new BorderLayout(14, 0));
+        card.setBorder(new EmptyBorder(14, 18, 14, 16));
+
+        RoundedPanel iconBox = new RoundedPanel(10, iconBg, tintedBorder);
+        iconBox.setPreferredSize(new Dimension(42, 42));
+        iconBox.setLayout(new BorderLayout());
+        JLabel iconLbl = new JLabel(iconCode, SwingConstants.CENTER);
         iconLbl.setFont(ThemeManager.font(Font.BOLD, 13));
+        iconLbl.setForeground(badgeTextFg.get());
+        kpiThemeRefreshers.add(() -> iconLbl.setForeground(badgeTextFg.get()));
         iconBox.add(iconLbl, BorderLayout.CENTER);
 
         JPanel textCol = new JPanel();
@@ -415,7 +433,7 @@ public class MembersPanel extends JPanel {
         // Tools row
         JPanel tools = new JPanel(new BorderLayout(10, 0));
         tools.setOpaque(false);
-        searchField = new JTextField();
+        searchField = new UiFactory.SearchTextField("Cari data member (kode ECO, nama, HP)...");
         searchField.setPreferredSize(new Dimension(260, 36));
         searchField.setToolTipText("Cari kode ECO, nama, atau no. HP...");
         searchField.getDocument().addDocumentListener(new DocumentListener() {
@@ -454,13 +472,28 @@ public class MembersPanel extends JPanel {
                 return false;
             }
         };
-        memberTable = new JTable(tableModel);
+        memberTable = new JTable(tableModel) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return getParent() != null && getPreferredSize().width < getParent().getWidth();
+            }
+
+            @Override
+            protected javax.swing.table.JTableHeader createDefaultTableHeader() {
+                return new javax.swing.table.JTableHeader(columnModel) {
+                    @Override
+                    public Dimension getPreferredSize() {
+                        Dimension d = super.getPreferredSize();
+                        return new Dimension(d.width, 34);
+                    }
+                };
+            }
+        };
         memberTable.setRowHeight(42);
         memberTable.setShowHorizontalLines(true);
         memberTable.setShowVerticalLines(false);
         memberTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         memberTable.getTableHeader().setReorderingAllowed(false);
-        memberTable.getTableHeader().setPreferredSize(new Dimension(0, 34));
         memberTable.setDefaultRenderer(Object.class, new MemberTableRenderer());
         configureTableColumns();
         memberTable.getSelectionModel().addListSelectionListener(e -> {
@@ -837,12 +870,12 @@ public class MembersPanel extends JPanel {
     private void configureTableColumns() {
         TableColumnModel cm = memberTable.getColumnModel();
         if (cm.getColumnCount() == 6) {
-            cm.getColumn(0).setPreferredWidth(88);
-            cm.getColumn(1).setPreferredWidth(155);
-            cm.getColumn(2).setPreferredWidth(120);
-            cm.getColumn(3).setPreferredWidth(150);
-            cm.getColumn(4).setPreferredWidth(86);
-            cm.getColumn(5).setPreferredWidth(100);
+            int[] minWidths = {92, 135, 116, 140, 82, 92};
+            int[] prefWidths = {96, 155, 126, 152, 88, 100};
+            for (int i = 0; i < 6; i++) {
+                cm.getColumn(i).setMinWidth(minWidths[i]);
+                cm.getColumn(i).setPreferredWidth(prefWidths[i]);
+            }
         }
     }
 
@@ -878,6 +911,9 @@ public class MembersPanel extends JPanel {
         }
         for (JLabel lbl : mutedLabels) {
             lbl.setForeground(ThemeManager.muted());
+        }
+        for (Runnable refresher : kpiThemeRefreshers) {
+            refresher.run();
         }
         autoInfoArea.setForeground(ThemeManager.muted());
         dzTitle.setForeground(ThemeManager.danger());
