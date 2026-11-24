@@ -685,6 +685,7 @@ public final class UiFactory {
                         boolean cellHasFocus) {
                     JLabel lbl = (JLabel) super.getListCellRendererComponent(
                             list, value, index, isSelected, cellHasFocus);
+                    lbl.putClientProperty("html.disable", Boolean.TRUE);
                     lbl.setOpaque(true);
                     lbl.setFont(ThemeManager.font(Font.PLAIN, 12));
                     lbl.setBackground(isSelected ? ThemeManager.selectedRowBg() : ThemeManager.inputBg());

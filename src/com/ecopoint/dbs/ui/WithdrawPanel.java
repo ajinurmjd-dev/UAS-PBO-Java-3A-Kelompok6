@@ -378,6 +378,7 @@ public class WithdrawPanel extends JPanel {
         primaryLabels.add(sTitle);
 
         sumMemberVal = new JLabel("-");
+        sumMemberVal.putClientProperty("html.disable", Boolean.TRUE);
         sumInitialVal = new JLabel("-");
         sumMethodVal = new JLabel("-");
         sumDeductVal = new JLabel("-");

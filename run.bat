@@ -1,15 +1,22 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 if exist bin rmdir /s /q bin
 mkdir bin
+if errorlevel 1 (
+    echo [ERROR] Gagal menyiapkan folder bin. Pastikan tidak ada proses Java lain yang berjalan.
+    pause
+    exit /b 1
+)
 
 set "JAVAC_CMD=javac"
 set "JAVA_CMD=java"
-if exist "C:\Program Files\Java\jdk-25.0.2\bin\javac.exe" (
+if exist "C:\Program Files\Java\jdk-25.0.2\bin\javac.exe" if exist "C:\Program Files\Java\jdk-25.0.2\bin\java.exe" (
     set "JAVAC_CMD=C:\Program Files\Java\jdk-25.0.2\bin\javac.exe"
     set "JAVA_CMD=C:\Program Files\Java\jdk-25.0.2\bin\java.exe"
-) else if defined JAVA_HOME (
-    if exist "%JAVA_HOME%\bin\javac.exe" (
+)
+if defined JAVA_HOME (
+    if exist "%JAVA_HOME%\bin\javac.exe" if exist "%JAVA_HOME%\bin\java.exe" (
         set "JAVAC_CMD=%JAVA_HOME%\bin\javac.exe"
         set "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
     )
