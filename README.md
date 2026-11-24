@@ -70,7 +70,8 @@ EcoPoint-DBS/
 
 ## Cara Menjalankan Aplikasi
 1. Siapkan database PostgreSQL lokal (`ecopoint_db`) dengan salah satu cara berikut:
-   - Jalankan `sql/schema.sql`, lalu jalankan `sql/seed_dummy.sql` setelah login pertama (atau impor langsung `sql/ecopoint_dump.sql` ke database `ecopoint_db`).
+   - Impor `sql/ecopoint_dump.sql` (dump schema-only / tabel kosong untuk struktur database awal yang bersih), atau jalankan `sql/schema.sql`.
+   - Saat aplikasi dijalankan dan login pertama, akun admin bawaan akan dibuat otomatis oleh `AdminDAO`. Jika ingin mengisi data contoh member dan transaksi (`ECO-1024` s.d. `ECO-1015`), jalankan `sql/seed_dummy.sql` secara opsional.
 2. Salin `.env.example` menjadi `.env` lalu isi parameter PostgreSQL lokal (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
 3. Jalankan aplikasi melalui `.\run.bat` (atau buka proyek di VS Code dan tekan **Run / F5**).
 4. Akun admin bawaan untuk pengujian:
