@@ -1,10 +1,10 @@
-# Arsitektur Sistem — EcoPoint
+# Arsitektur Sistem - EcoPoint
 
 Dokumen ini menjadi acuan tunggal tim untuk **Progress Report (Minggu 14)** dan **Laporan Akhir (Minggu 16)**.
 
 ---
 
-## 1. Entity Relationship Diagram (ERD — PostgreSQL)
+## 1. Entity Relationship Diagram (ERD - PostgreSQL)
 
 ```mermaid
 erDiagram
@@ -14,7 +14,7 @@ erDiagram
 
     ADMIN {
         int id_admin PK "SERIAL"
-        varchar username "UNIQUE, NOT NULL"
+        varchar username "UNIQUE (uq_admin_username_lower)"
         varchar password_hash "NOT NULL (PBKDF2 + Salt)"
         varchar nama_admin "NOT NULL"
         varchar role "DEFAULT 'OPERATOR'"
@@ -23,9 +23,9 @@ erDiagram
 
     CUSTOMER {
         int id_customer PK "SERIAL"
-        varchar kode_member "UNIQUE, NOT NULL (ECO-0001)"
+        varchar kode_member "UNIQUE, NOT NULL (ECO-xxxx via seq_kode_member)"
         varchar nama "NOT NULL"
-        varchar no_hp "UNIQUE, NOT NULL"
+        varchar no_hp "UNIQUE (uq_customer_no_hp_digits)"
         varchar status_aktif "DEFAULT 'AKTIF' CHECK IN ('AKTIF','NONAKTIF')"
         int saldo_poin "DEFAULT 0, CHECK (>= 0)"
         timestamp terakhir_setor "DEFAULT CURRENT_TIMESTAMP (>90 hari -> NONAKTIF)"
@@ -51,12 +51,18 @@ erDiagram
     AUDIT_LOG {
         int id_log PK "SERIAL"
         int id_admin FK "REFERENCES admin(id_admin)"
-        varchar aksi "NOT NULL (REGISTER/UPDATE_MEMBER/DELETE_MEMBER)"
+        varchar aksi "NOT NULL (LOGIN_ADMIN/REGISTER/UPDATE_MEMBER/DELETE_MEMBER/SETOR_SAMPAH/TARIK_POIN)"
         varchar target_kode_member "NOT NULL"
         text detail_aktivitas "NOT NULL (alasan & sisa poin hangus)"
         timestamp waktu "DEFAULT CURRENT_TIMESTAMP"
     }
 ```
+
+### Guard & Objek Pendukung PostgreSQL (`sql/schema.sql`)
+- **`seq_kode_member`**: Sequence PostgreSQL untuk generate kode member `ECO-xxxx` secara atomik tanpa bentrok atau penggunaan ulang kode terhapus.
+- **Functional Unique Indexes**: `uq_admin_username_lower` (`LOWER(username)`) dan `uq_customer_no_hp_digits` (`regexp_replace(no_hp, '[^0-9]', '', 'g')`).
+- **Foreign Key & Sort Indexes**: `idx_transaksi_id_customer`, `idx_transaksi_id_admin`, `idx_audit_log_id_admin`, `idx_customer_active_terakhir_setor`, `idx_transaksi_tanggal_id`, `idx_transaksi_jenis_tanggal_id`, dan `idx_audit_waktu_id`.
+- **Trigger Immutability**: `trg_audit_log_immutable`, `trg_transaksi_no_delete`, dan `trg_transaksi_no_update` (hanya mengizinkan perubahan `id_customer -> NULL` dari `ON DELETE SET NULL`).
 
 ---
 
@@ -64,15 +70,22 @@ erDiagram
 
 ```mermaid
 classDiagram
+    class EcoPointApp {
+        +main(String[] args)$ void
+    }
+
     class Sampah {
         <<abstract>>
         +double BATAS_BERAT_BONUS_KG$
+        +double MAKS_BERAT_KG$
         -String namaKategori
         -int poinPerKg
         #Sampah(String namaKategori, int poinPerKg)
         +getNamaKategori() String
         +getPoinPerKg() int
+        +normalisasiBerat(double beratKg)$ BigDecimal
         #validasiBerat(double beratKg) void
+        #hitungPoinDenganBonus(double beratKg, double persentaseBonus) int
         +hitungPoin(double beratKg)* int
         +getPersentaseBonus()* double
     }
@@ -162,20 +175,28 @@ classDiagram
     class PasswordUtil {
         +hashPassword(String plain)$ String
         +verifyPassword(String plain, String stored)$ boolean
+        +verifyPassword(char[] plain, String stored)$ boolean
     }
 
     class ThemeManager {
         +applyByLocalTime()$ boolean
+        +setMode(String mode)$ void
+        +getMode()$ String
         +setTheme(boolean isDark)$ void
         +isDarkMode()$ boolean
     }
 
     class DatabaseConfig {
         +getConnection()$ Connection
+        +testConnection()$ boolean
+        +getDatabaseName()$ String
+        +getConnectionSummary()$ String
     }
 
     class AdminDAO {
+        +ensureSeedAdmins() void
         +login(String username, String password) Admin
+        +login(String username, char[] password) Admin
     }
 
     class CustomerDAO {
@@ -188,10 +209,16 @@ classDiagram
     }
 
     class TransaksiDAO {
+        +countTransactions() int
+        +countAuditLogs() int
         +findAll(String filterJenis, String keyword) List~Transaksi~
         +findAllLogs(String keyword) List~AuditLog~
         +catatSetor(Customer c, Admin a, Sampah s, double berat, String ket) void
         +catatTarik(Customer c, Admin a, int poin, String metode, String ket) void
+    }
+
+    class UiFactory {
+        <<utility>>
     }
 
     class LoginFrame {
@@ -206,10 +233,45 @@ classDiagram
         -TransaksiDAO transaksiDAO
         +MainFrame(Admin currentAdmin)
         +getCurrentAdmin() Admin
+        +updateDbBadge(boolean connected) void
+        +handleDatabaseError(String context, RuntimeException ex) void
+        +refreshAllData() void
         +showDeleteVerificationDialog(Customer c) void
         +showContributorTab() void
     }
 
+    class MembersPanel {
+        +refreshData() void
+        +applyTheme() void
+    }
+
+    class DepositPanel {
+        +refreshData() void
+        +applyTheme() void
+    }
+
+    class WithdrawPanel {
+        +refreshData() void
+        +applyTheme() void
+    }
+
+    class HistoryPanel {
+        +refreshData() void
+        +applyTheme() void
+    }
+
+    class AboutPanel {
+        +applyTheme() void
+    }
+
+    class DeleteMemberDialog {
+        -Customer customer
+        -Admin currentAdmin
+        -CustomerDAO customerDAO
+    }
+
+    EcoPointApp ..> ThemeManager : initializes
+    EcoPointApp ..> LoginFrame : launches
     Sampah <|-- SampahKertas
     Sampah <|-- SampahPlastik
     Sampah <|-- SampahLogam
@@ -219,14 +281,27 @@ classDiagram
     CustomerDAO ..> DatabaseConfig : uses
     TransaksiDAO ..> DatabaseConfig : uses
     TransaksiDAO ..> Sampah : polymorphic call
-    TransaksiDAO ..> AuditLog : reads logs
+    TransaksiDAO ..> AuditLog : reads/writes logs
     CustomerDAO ..> Customer : manages
-    CustomerDAO ..> AuditLog : records
+    CustomerDAO ..> TransaksiDAO : audit logging
     TransaksiDAO ..> Transaksi : records
-    LoginFrame ..> ThemeManager : applies theme
+    LoginFrame ..> ThemeManager : auto local time theme
     LoginFrame --> AdminDAO : authenticates
     LoginFrame ..> MainFrame : passes Admin session
-    MainFrame ..> ThemeManager : toggles Light/Dark
+    MainFrame ..> ThemeManager : toggles Auto/Light/Dark
+    MainFrame ..> DatabaseConfig : live connection badge
     MainFrame --> CustomerDAO : calls
     MainFrame --> TransaksiDAO : calls
+    MainFrame *-- MembersPanel
+    MainFrame *-- DepositPanel
+    MainFrame *-- WithdrawPanel
+    MainFrame *-- HistoryPanel
+    MainFrame *-- AboutPanel
+    MembersPanel ..> DeleteMemberDialog : opens 2-step OTP
+    MembersPanel ..> UiFactory : uses
+    DepositPanel ..> UiFactory : uses
+    WithdrawPanel ..> UiFactory : uses
+    HistoryPanel ..> UiFactory : uses
+    AboutPanel ..> UiFactory : uses
+    DeleteMemberDialog --> CustomerDAO : deleteWithAudit
 ```
