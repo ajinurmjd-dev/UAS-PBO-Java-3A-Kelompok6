@@ -77,35 +77,35 @@ public final class ThemeManager {
     }
 
     public static Color bg() {
-        return currentDarkMode ? new Color(0x0F172A) : new Color(0xF8FAFC);
+        return currentDarkMode ? new Color(0x18191B) : new Color(0xF8FAFC);
     }
 
     public static Color sidebar() {
-        return currentDarkMode ? new Color(0x111C2F) : new Color(0xF1F5F9);
+        return currentDarkMode ? new Color(0x131416) : new Color(0xF1F5F9);
     }
 
     public static Color card() {
-        return currentDarkMode ? new Color(0x1E293B) : new Color(0xFFFFFF);
+        return currentDarkMode ? new Color(0x212226) : new Color(0xFFFFFF);
     }
 
     public static Color line() {
-        return currentDarkMode ? new Color(0x334155) : new Color(0xE2E8F0);
+        return currentDarkMode ? new Color(0x32343A) : new Color(0xE2E8F0);
     }
 
     public static Color muted() {
-        return currentDarkMode ? new Color(0x94A3B8) : new Color(0x64748B);
+        return currentDarkMode ? new Color(0x9EA2AC) : new Color(0x64748B);
     }
 
     public static Color text() {
-        return currentDarkMode ? new Color(0xE8EDF5) : new Color(0x172033);
+        return currentDarkMode ? new Color(0xF3F4F6) : new Color(0x172033);
     }
 
     public static Color inputBg() {
-        return currentDarkMode ? new Color(0x172033) : new Color(0xFFFFFF);
+        return currentDarkMode ? new Color(0x212226) : new Color(0xFFFFFF);
     }
 
     public static Color subtleBg() {
-        return currentDarkMode ? new Color(0x172033) : new Color(0xF8FAFC);
+        return currentDarkMode ? new Color(0x1C1D20) : new Color(0xF8FAFC);
     }
 
     public static Color rose() {
@@ -141,7 +141,7 @@ public final class ThemeManager {
     }
 
     public static Color selectedRowBg() {
-        return currentDarkMode ? new Color(0x2A2334) : new Color(0xFFF5F4);
+        return currentDarkMode ? new Color(0x2A2C32) : new Color(0xFFF5F4);
     }
 
     public static Font font(int style, int size) {
