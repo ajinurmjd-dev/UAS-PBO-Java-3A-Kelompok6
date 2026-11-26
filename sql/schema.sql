@@ -1,7 +1,5 @@
--- =============================================================================
 -- EcoPoint - Skema Database PostgreSQL
 -- Sistem Bank Sampah Digital & Daur Ulang (Membership Swasta / POV Admin)
--- =============================================================================
 
 CREATE SEQUENCE IF NOT EXISTS seq_kode_member START WITH 1001 INCREMENT BY 1;
 
@@ -46,7 +44,7 @@ CREATE TABLE IF NOT EXISTS transaksi (
     keterangan           TEXT,
     tanggal              TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    -- Validasi integritas berdasarkan jenis transaksi
+-- Validasi integritas berdasarkan jenis transaksi
     CONSTRAINT chk_setor_fields CHECK (
         (jenis_transaksi = 'SETOR' AND kategori_sampah IS NOT NULL AND berat_kg IS NOT NULL AND metode_tarik IS NULL)
         OR

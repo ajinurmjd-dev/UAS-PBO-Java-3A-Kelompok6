@@ -5,6 +5,7 @@ package com.ecopoint.dbs.model;
  */
 public class Admin {
 
+    // encapsulasi private untuk mencegah manipulasi langsung di luar proses autentikasi dan manajemen admin.
     private final int idAdmin;
     private final String username;
     private final String namaAdmin;

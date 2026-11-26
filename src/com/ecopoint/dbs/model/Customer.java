@@ -13,6 +13,7 @@ public class Customer {
     public static final int MINIMAL_TARIK_POIN = 1000;
     public static final int NILAI_RUPIAH_PER_POIN = 10;
 
+    //encapsulasi private untuk mencegah manipulasi langsung di luar transaksi SETOR/TARIK.
     private int idCustomer;
     private final String kodeMember;
     private final String nama;
