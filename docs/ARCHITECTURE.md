@@ -6,6 +6,8 @@ Dokumen ini menjadi acuan tunggal tim untuk **Progress Report (Minggu 14)** dan 
 
 ## 1. Entity Relationship Diagram (ERD - PostgreSQL)
 
+![Entity Relationship Diagram (ERD) EcoPoint](./erd-ecopoint.png)
+
 ```mermaid
 erDiagram
     ADMIN ||--o{ TRANSAKSI : "memproses"
@@ -58,7 +60,7 @@ erDiagram
     }
 ```
 
-### Guard & Objek Pendukung PostgreSQL (`sql/schema.sql`)
+### Guard & Objek Pendukung PostgreSQL (`database/schema.sql` & `database/ecopoint_database.sql`)
 - **`seq_kode_member`**: Sequence PostgreSQL untuk generate kode member `ECO-xxxx` secara atomik tanpa bentrok atau penggunaan ulang kode terhapus.
 - **Functional Unique Indexes**: `uq_admin_username_lower` (`LOWER(username)`) dan `uq_customer_no_hp_digits` (`regexp_replace(no_hp, '[^0-9]', '', 'g')`).
 - **Foreign Key & Sort Indexes**: `idx_transaksi_id_customer`, `idx_transaksi_id_admin`, `idx_audit_log_id_admin`, `idx_customer_active_terakhir_setor`, `idx_transaksi_tanggal_id`, `idx_transaksi_jenis_tanggal_id`, dan `idx_audit_waktu_id`.
@@ -67,6 +69,8 @@ erDiagram
 ---
 
 ## 2. UML Class Diagram
+
+![UML Class Diagram EcoPoint](./class-diagram-ecopoint.png)
 
 ```mermaid
 classDiagram
