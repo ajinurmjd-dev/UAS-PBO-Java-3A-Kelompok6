@@ -1,4 +1,4 @@
-# EcoPoint - Sistem Bank Sampah Digital & Daur Ulang
+# EcoPoint - Sistem Bank Sampah Digital & Daur Ulang (3A - Kelompok 6)
 
 Aplikasi desktop berbasis **Java Swing (Custom UI)** dan **PostgreSQL 18 (JDBC)** untuk pengelolaan Bank Sampah Digital swasta berbasis *membership* (`ECO-xxxx`) dari sudut pandang **Admin / Operator**.
 
