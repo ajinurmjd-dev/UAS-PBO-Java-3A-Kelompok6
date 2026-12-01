@@ -19,6 +19,12 @@ target/
 *.class
 *.jar
 !lib/*.jar
+!release/*.jar
+!release/lib/*.jar
+
+# Personal Prep & Local Presentation Drafts
+docs/GEMINI_CONTEXT.md
+docs/presentasi-minggu15.html
 
 # Logs & OS Files
 *.log

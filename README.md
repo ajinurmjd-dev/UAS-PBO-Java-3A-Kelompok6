@@ -53,27 +53,42 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 
 ---
 
+## Kebutuhan Sistem
+- **Java Development Kit (JDK):** Java JDK 25 (kompatibel JDK 17+)
+- **Database (DBMS):** PostgreSQL 18 (kompatibel PostgreSQL 14+)
+- **Driver JDBC:** PostgreSQL JDBC Driver `42.7.14` (`lib/postgresql-42.7.14.jar` dan `release/lib/postgresql-42.7.14.jar`)
+
+---
+
 ## Struktur Direktori
 ```text
-EcoPoint-DBS/
+UAS-PBO-Java-[Kelas]-Kelompok[Nomor]/ (EcoPoint-DBS)
 ├── assets/         # Logo aplikasi & institusi (ecopoint-logo.png, logo-fasilkom.png, logo.jpg)
-├── docs/           # Dokumentasi arsitektur, ERD, UML Class Diagram, & laporan QA (TESTING.md)
+├── database/       # Skrip SQL lengkap (ecopoint_database.sql = struktur tabel + dummy data), schema.sql, seed_dummy.sql
+├── docs/           # Laporan Akhir (.pdf), gambar Class Diagram UML resolusi tinggi, & QA checklist (TESTING.md)
 ├── lib/            # Driver eksternal JDBC PostgreSQL (postgresql-42.7.14.jar)
-├── sql/            # Skrip SQL skema PostgreSQL (schema.sql), seed_dummy.sql, & ecopoint_dump.sql
-├── src/            # Source code Java (model, util, dao, ui)
+├── release/        # Aplikasi siap jalan (EcoPoint.jar) + lib/postgresql-42.7.14.jar + .env.example
+├── sql/            # Arsip skrip SQL & schema-only dump (ecopoint_dump.sql)
+├── src/            # Source code Java lengkap (model, util, dao, ui)
 ├── .env.example    # Template konfigurasi database PostgreSQL
-├── run.bat         # Skrip kompilasi & jalankan aplikasi desktop
+├── run.bat         # Skrip kompilasi & jalankan aplikasi dari source code
 └── README.md
 ```
 
 ---
 
 ## Cara Menjalankan Aplikasi
-1. Siapkan database PostgreSQL lokal (`ecopoint_db`) dengan salah satu cara berikut:
-   - Impor `sql/ecopoint_dump.sql` (dump schema-only / tabel kosong) via terminal `psql`: `psql -U postgres -d ecopoint_db -f sql/ecopoint_dump.sql`. Jika memakai pgAdmin Query Tool / GUI SQL, jalankan `sql/schema.sql` (karena dump PostgreSQL 18 memakai perintah `\restrict` khusus `psql`).
-   - Akun admin bawaan akan dibuat otomatis oleh `AdminDAO` saat percobaan login pertama. Jika ingin mengisi data contoh member dan transaksi (`ECO-1024` s.d. `ECO-1015`), jalankan `sql/seed_dummy.sql` secara opsional setelah login pertama berhasil.
-2. Salin `.env.example` menjadi `.env` lalu isi parameter PostgreSQL lokal (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
-3. Jalankan aplikasi melalui `.\run.bat` (atau buka proyek di VS Code dan tekan **Run / F5**).
+1. Siapkan database PostgreSQL lokal (`ecopoint_db`) dengan mengimpor skrip di folder `database/`:
+   - **Cara langsung (Struktur + Data Dummy):** jalankan `database/ecopoint_database.sql` lewat pgAdmin Query Tool atau terminal `psql -U postgres -d ecopoint_db -f database/ecopoint_database.sql`.
+   - **Cara bertahap:** jalankan `database/schema.sql`, login pertama kali agar `AdminDAO` membuat akun admin awal, lalu jalankan `database/seed_dummy.sql` untuk mengisi data contoh member dan transaksi (`ECO-1024` s.d. `ECO-1015`).
+2. Salin `.env.example` menjadi `.env` di root proyek (atau di dalam folder `release/`) lalu isi konfigurasi PostgreSQL lokal (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
+3. Jalankan aplikasi dengan salah satu cara berikut:
+   - **Via Runnable JAR (`/release`):**
+     ```bash
+     java -jar release/EcoPoint.jar
+     ```
+     *(Atau masuk ke folder `release` lalu jalankan `java -jar EcoPoint.jar`.)*
+   - **Via Source Code:** jalankan `.\run.bat` di Windows PowerShell/CMD (atau buka proyek di VS Code dan tekan **Run / F5**).
 4. Akun admin bawaan untuk pengujian:
    - Super Admin: `admin.ecopoint` / `ecopoint123`
    - Operator: `admin1` / `admin123`, `admin2` / `admin123`, `admin3` / `admin123`

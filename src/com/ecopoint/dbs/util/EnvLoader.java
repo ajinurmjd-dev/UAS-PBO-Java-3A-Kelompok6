@@ -28,9 +28,14 @@ public final class EnvLoader {
         }
         Path envPath = Paths.get(".env");
         if (!Files.exists(envPath)) {
-            Path fallback = Paths.get("d:/EcoPoint-DBS/.env");
-            if (Files.exists(fallback)) {
-                envPath = fallback;
+            Path parentEnv = Paths.get("../.env");
+            if (Files.exists(parentEnv)) {
+                envPath = parentEnv;
+            } else {
+                Path fallback = Paths.get("d:/EcoPoint-DBS/.env");
+                if (Files.exists(fallback)) {
+                    envPath = fallback;
+                }
             }
         }
         if (Files.exists(envPath)) {
