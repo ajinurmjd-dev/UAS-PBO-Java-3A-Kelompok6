@@ -6,62 +6,61 @@ Dokumen ini menjadi acuan tunggal tim untuk **Progress Report (Minggu 14)** dan 
 
 ## 1. Entity Relationship Diagram (ERD - PostgreSQL)
 
-![Entity Relationship Diagram (ERD) EcoPoint](./erd-ecopoint.png)
-
 ```mermaid
 erDiagram
     ADMIN ||--o{ TRANSAKSI : "memproses"
     ADMIN ||--o{ AUDIT_LOG : "melakukan"
-    CUSTOMER ||--o{ TRANSAKSI : "melakukan (ON DELETE SET NULL)"
+    CUSTOMER |o--o{ TRANSAKSI : "melakukan (ON DELETE SET NULL)"
 
     ADMIN {
-        int id_admin PK "SERIAL"
-        varchar username "UNIQUE (uq_admin_username_lower)"
-        varchar password_hash "NOT NULL (PBKDF2 + Salt)"
-        varchar nama_admin "NOT NULL"
-        varchar role "DEFAULT 'OPERATOR'"
-        timestamp created_at "DEFAULT CURRENT_TIMESTAMP"
+        serial id_admin PK "SERIAL PRIMARY KEY"
+        varchar username UK "VARCHAR(50) NOT NULL, UNIQUE (uq_admin_username_lower)"
+        varchar password_hash "VARCHAR(255) NOT NULL (PBKDF2WithHmacSHA256 + Salt)"
+        varchar nama_admin "VARCHAR(100) NOT NULL"
+        varchar role "VARCHAR(30) NOT NULL DEFAULT 'OPERATOR'"
+        timestamp created_at "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
     }
 
     CUSTOMER {
-        int id_customer PK "SERIAL"
-        varchar kode_member "UNIQUE, NOT NULL (ECO-xxxx via seq_kode_member)"
-        varchar nama "NOT NULL"
-        varchar no_hp "UNIQUE (uq_customer_no_hp_digits)"
-        varchar status_aktif "DEFAULT 'AKTIF' CHECK IN ('AKTIF','NONAKTIF')"
-        int saldo_poin "DEFAULT 0, CHECK (>= 0)"
-        timestamp terakhir_setor "DEFAULT CURRENT_TIMESTAMP (>90 hari -> NONAKTIF)"
-        timestamp tanggal_daftar "DEFAULT CURRENT_TIMESTAMP"
+        serial id_customer PK "SERIAL PRIMARY KEY"
+        varchar kode_member UK "VARCHAR(20) NOT NULL, UNIQUE (ECO-xxxx via seq_kode_member)"
+        varchar nama "VARCHAR(100) NOT NULL"
+        varchar no_hp UK "VARCHAR(20) NOT NULL, UNIQUE (uq_customer_no_hp_digits)"
+        varchar status_aktif "VARCHAR(15) NOT NULL DEFAULT 'AKTIF', CHECK ('AKTIF','NONAKTIF')"
+        integer saldo_poin "INTEGER NOT NULL DEFAULT 0, CHECK (saldo_poin >= 0)"
+        timestamp terakhir_setor "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP (>90 hari -> NONAKTIF)"
+        timestamp tanggal_daftar "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
     }
 
     TRANSAKSI {
-        int id_transaksi PK "SERIAL"
-        int id_customer FK "NULLABLE, ON DELETE SET NULL"
-        varchar kode_member_snapshot "NOT NULL"
-        varchar nama_member_snapshot "NOT NULL"
-        int id_admin FK "REFERENCES admin(id_admin)"
-        varchar jenis_transaksi "CHECK IN ('SETOR', 'TARIK')"
-        varchar kategori_sampah "NULLABLE (KERTAS/PLASTIK/LOGAM)"
-        numeric berat_kg "NULLABLE, CHECK (> 0)"
-        varchar metode_tarik "NULLABLE (TUNAI/E-WALLET)"
-        int poin "NOT NULL, CHECK (> 0)"
-        int nilai_rupiah "NOT NULL, CHECK (> 0)"
-        text keterangan "Catatan / no e-wallet"
-        timestamp tanggal "DEFAULT CURRENT_TIMESTAMP"
+        serial id_transaksi PK "SERIAL PRIMARY KEY"
+        integer id_customer FK "INTEGER NULLABLE, REFERENCES customer(id_customer) ON DELETE SET NULL"
+        varchar kode_member_snapshot "VARCHAR(20) NOT NULL"
+        varchar nama_member_snapshot "VARCHAR(100) NOT NULL"
+        integer id_admin FK "INTEGER NOT NULL, REFERENCES admin(id_admin)"
+        varchar jenis_transaksi "VARCHAR(10) NOT NULL, CHECK ('SETOR','TARIK')"
+        varchar kategori_sampah "VARCHAR(20) NULLABLE, CHECK ('KERTAS','PLASTIK','LOGAM')"
+        numeric berat_kg "NUMERIC(10, 2) NULLABLE, CHECK (berat_kg > 0)"
+        varchar metode_tarik "VARCHAR(20) NULLABLE, CHECK ('TUNAI','E-WALLET')"
+        integer poin "INTEGER NOT NULL, CHECK (poin > 0)"
+        integer nilai_rupiah "INTEGER NOT NULL, CHECK (nilai_rupiah > 0)"
+        text keterangan "TEXT (Catatan / No. E-Wallet)"
+        timestamp tanggal "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
     }
 
     AUDIT_LOG {
-        int id_log PK "SERIAL"
-        int id_admin FK "REFERENCES admin(id_admin)"
-        varchar aksi "NOT NULL (LOGIN_ADMIN/REGISTER/UPDATE_MEMBER/DELETE_MEMBER/SETOR_SAMPAH/TARIK_POIN)"
-        varchar target_kode_member "NOT NULL"
-        text detail_aktivitas "NOT NULL (alasan & sisa poin hangus)"
-        timestamp waktu "DEFAULT CURRENT_TIMESTAMP"
+        serial id_log PK "SERIAL PRIMARY KEY"
+        integer id_admin FK "INTEGER NOT NULL, REFERENCES admin(id_admin)"
+        varchar aksi "VARCHAR(40) NOT NULL (LOGIN_ADMIN/REGISTER/UPDATE_MEMBER/DELETE_MEMBER/SETOR_SAMPAH/TARIK_POIN)"
+        varchar target_kode_member "VARCHAR(20) NOT NULL"
+        text detail_aktivitas "TEXT NOT NULL (alasan & sisa poin hangus)"
+        timestamp waktu "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
     }
 ```
 
 ### Guard & Objek Pendukung PostgreSQL (`database/schema.sql` & `database/ecopoint_database.sql`)
-- **`seq_kode_member`**: Sequence PostgreSQL untuk generate kode member `ECO-xxxx` secara atomik tanpa bentrok atau penggunaan ulang kode terhapus.
+- **`seq_kode_member`**: Sequence PostgreSQL (mulai `1001`) untuk generate kode member `ECO-xxxx` secara atomik tanpa bentrok atau penggunaan ulang kode terhapus.
+- **Check Constraints**: `chk_setor_fields` (wajib `kategori_sampah` + `berat_kg` saat `SETOR`, wajib `metode_tarik` saat `TARIK`), `CHECK (saldo_poin >= 0)`, `CHECK (berat_kg > 0)`, `CHECK (poin > 0)`, dan `CHECK (nilai_rupiah > 0)`.
 - **Functional Unique Indexes**: `uq_admin_username_lower` (`LOWER(username)`) dan `uq_customer_no_hp_digits` (`regexp_replace(no_hp, '[^0-9]', '', 'g')`).
 - **Foreign Key & Sort Indexes**: `idx_transaksi_id_customer`, `idx_transaksi_id_admin`, `idx_audit_log_id_admin`, `idx_customer_active_terakhir_setor`, `idx_transaksi_tanggal_id`, `idx_transaksi_jenis_tanggal_id`, dan `idx_audit_waktu_id`.
 - **Trigger Immutability**: `trg_audit_log_immutable`, `trg_transaksi_no_delete`, dan `trg_transaksi_no_update` (hanya mengizinkan perubahan `id_customer -> NULL` dari `ON DELETE SET NULL`).
@@ -69,8 +68,6 @@ erDiagram
 ---
 
 ## 2. UML Class Diagram
-
-![UML Class Diagram EcoPoint](./class-diagram-ecopoint.png)
 
 ```mermaid
 classDiagram
