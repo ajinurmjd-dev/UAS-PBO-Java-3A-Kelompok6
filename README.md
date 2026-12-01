@@ -13,7 +13,7 @@ Proyek ini disusun untuk memenuhi Tugas Akhir Mata Kuliah **Pemrograman Berorien
 
 ---
 
-## Fitur Utama (POV Admin)
+## Fitur Utama
 1. **Autentikasi Admin Aman:** Login admin dengan hashing password **PBKDF2WithHmacSHA256 + Salt**.
 2. **Manajemen Data Member (`ECO-xxxx`):**
    - Pendaftaran member baru (Kode Member auto-generate dari sequence PostgreSQL `ECO-xxxx`, Nama, No. HP).
